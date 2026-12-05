@@ -12,6 +12,7 @@ Un mod qui habille le terminal aux couleurs de la saison en cours. La saison se 
 
 Ce qui change :
 
+- **Décor plein écran** (mode `/tui`) : un paysage de saison derrière toute l'interface, avec montagne, sapins, chalet aux fenêtres allumées et fumée qui monte, plus la neige, les feuilles ou les pétales qui tombent sur toute la fenêtre. Il ne s'affiche que dans les zones vides : jamais par-dessus le texte ni la zone de saisie.
 - **Scène animée en pixel art**, tout en haut de l'écran : des arbres de saison et ce qui tombe autour (feuilles d'automne, flocons, pétales, lucioles d'été sous le soleil). Elle reste dans l'en-tête et ne touche pas à la zone de saisie.
 - **Accueil** : le nombre de jours restants dans la saison sous le logo.
 - **Barre d'état** : l'étiquette de la saison en couleur (`❄ Hiver · J-42`), devant votre propre barre d'état si vous en avez une.

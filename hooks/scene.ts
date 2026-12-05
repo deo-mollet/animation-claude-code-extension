@@ -14,20 +14,20 @@ type Style = {
   soleil: boolean
 }
 
-const STYLES: Record<CleSaison, Style> = {
+export const STYLES: Record<CleSaison, Style> = {
   automne: { sapin: false, feuillage: [0xd9480f, 0xf08c00, 0xfab005, 0xc92a2a, 0xe8590c], fleurs: [], tronc: 0x6b3e26, sol: [0x7c4a1e, 0xe8590c, 0xf59f00, 0xa0522d], particules: [0xe8590c, 0xfab005, 0xc92a2a, 0xf08c00], chute: 0.32, derive: 0.12, lucioles: false, soleil: false },
   hiver: { sapin: true, feuillage: [0x1e4d2b, 0x2b5d3a, 0x245232], fleurs: [0xf1f3f5, 0xdbe4ff], tronc: 0x5c3d2e, sol: [0xf1f3f5, 0xdbe4ff, 0xffffff], particules: [0xffffff, 0xdbe4ff, 0xe7f5ff], chute: 0.22, derive: 0.03, lucioles: false, soleil: false },
   printemps: { sapin: false, feuillage: [0x69db7c, 0x40c057, 0x8ce99a], fleurs: [0xf783ac, 0xfcc2d7, 0xffffff], tronc: 0x7a5230, sol: [0x51cf66, 0x40c057, 0x69db7c], particules: [0xfcc2d7, 0xf783ac, 0xffdeeb], chute: 0.16, derive: 0.18, lucioles: false, soleil: false },
   ete: { sapin: false, feuillage: [0x2f9e44, 0x37b24d, 0x2b8a3e, 0x40c057], fleurs: [], tronc: 0x6b4423, sol: [0x2b8a3e, 0x37b24d, 0x2f9e44], particules: [0xffe066, 0xfff3bf], chute: 0, derive: 0, lucioles: true, soleil: true },
 }
 
-const VIDE = 0x01000000 // couleur par défaut du terminal
-const hash = (n: number) => {
+export const VIDE = 0x01000000 // couleur par défaut du terminal
+export const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
 
   return x - Math.floor(x)
 }
-const pick = <T>(liste: readonly T[], n: number): T => liste[Math.floor(hash(n) * liste.length) % liste.length]!
+export const pick = <T>(liste: readonly T[], n: number): T => liste[Math.floor(hash(n) * liste.length) % liste.length]!
 
 // Grille de pixels (largeur × hauteur) pour l'image numéro t.
 export function pixels(cle: CleSaison, largeur: number, hauteur: number, t: number): number[] {

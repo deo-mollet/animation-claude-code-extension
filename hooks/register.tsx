@@ -1,5 +1,6 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
+import { fond } from './decor'
 import { image } from './scene'
 import { saisonDu, sgr } from './saison'
 
@@ -12,6 +13,28 @@ export const register: Register = on => {
   let taille = { colonnes: 0, cle: 'automne' as ReturnType<typeof saisonDu>['cle'] }
   let minuterie: Timer | undefined
   let t = 0
+  let decor = { colonnes: 0, rangees: 0, cle: 'automne' as ReturnType<typeof saisonDu>['cle'] }
+  let minuterieFond: Timer | undefined
+  let tFond = 0
+
+  // Mode plein écran (/tui) : le décor de saison derrière toute l'interface.
+  // Le terminal ne le montre que dans les cases vides : jamais sur le texte ni la zone de saisie.
+  on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension') {
+      return next(e)
+    }
+    const s = await maintenant($)
+    const colonnes = Math.min(e.props.columns, 512)
+    const rangees = Math.min(e.props.rows, 256)
+    decor = { colonnes, rangees, cle: s.cle }
+    minuterieFond ??= $.clock.every(200, () => {
+      tFond += 1
+      void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(decor.cle, decor.colonnes, decor.rangees, tFond) })
+    })
+    const { Raster } = $.ui.resolve(e)
+
+    return <Raster key="fond" columns={colonnes} rows={rangees} cells={fond(s.cle, colonnes, rangees, tFond)} />
+  })
 
   // En haut de l'écran, au-dessus du logo : la scène animée, loin de la zone de saisie.
   on('ui.render', { component: 'Welcome' }, async ($, e, next) => {
@@ -22,7 +45,10 @@ export const register: Register = on => {
     const { Box, Text, Raster } = $.ui.resolve(e)
     const colonnes = Math.max(20, Math.min(e.viewport?.columns ?? 80, 120))
 
-    if (e.props.isLive) {
+    // En plein écran, le décor de fond prend le relais : on garde juste le logo et le message.
+    const pleinEcran = e.viewport?.isFullscreen === true
+
+    if (e.props.isLive && !pleinEcran) {
       taille = { colonnes, cle: s.cle }
       // Une seule minuterie ; un blit refusé (en-tête hors écran) ne coûte rien.
       minuterie ??= $.clock.every(IMAGE_MS, () => {
@@ -33,7 +59,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column">
-        <Raster key="scene" columns={colonnes} rows={RANGEES} cells={image(s.cle, colonnes, RANGEES, t)} />
+        {pleinEcran ? null : <Raster key="scene" columns={colonnes} rows={RANGEES} cells={image(s.cle, colonnes, RANGEES, t)} />}
         {await next(e)}
         <Text bold color={s.couleurs[0]}>
           {s.emoji} {s.voeu} ! Encore {s.jours} jours de {s.nom.toLowerCase()}.
