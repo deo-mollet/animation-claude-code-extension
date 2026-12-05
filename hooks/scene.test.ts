@@ -23,8 +23,8 @@ test('le décor plein écran garde le ciel libre et pose le paysage en bas', () 
     const px = decor(cle, 120, 60, 10)
     const ciel = px.slice(0, 120 * 20).filter(c => c === 0x01000000).length
     expect(ciel).toBeGreaterThan(120 * 20 * 0.9) // le haut reste presque vide
-    expect(px.slice(120 * 59).every(c => c !== 0x01000000)).toBe(true) // bande de sol tout en bas
-    expect(px[50 * 120 + 60]).toBe(0x01000000) // la zone de saisie reste dégagée
+    expect(px.slice(120 * 40, 120 * 46).some(c => c !== 0x01000000)).toBe(true) // le paysage est juste au-dessus
+    for (const temps of [0, 7, 33]) expect(decor(cle, 120, 60, temps).slice(120 * 46).every(c => c === 0x01000000)).toBe(true) // rien autour de la barre
   }
   expect(atob(fond('hiver', 120, 30, 0)).length).toBe(120 * 30 * 12)
 })

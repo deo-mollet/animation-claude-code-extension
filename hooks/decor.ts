@@ -22,7 +22,7 @@ const PALETTES: Record<CleSaison, Palette> = {
 }
 
 const FLOU = 0.03 // le « mini-flou » : chaque pixel prend 3 % de la moyenne de ses voisins
-const ZONE_SAISIE = 7 // rangées du bas laissées dégagées : zone de saisie, barre d'état, aide
+const ZONE_SAISIE = 7 // rangées du bas laissées vides et immobiles : zone de saisie, barre d'état, aide
 const BOIS = [0x6e3b22, 0x5a2f1b] as const
 const POUTRE = 0x3f2113
 const FENETRE = [0xffb347, 0xffd27a] as const
@@ -127,13 +127,12 @@ function paysage(cle: CleSaison, L: number, H: number): Fixe {
   }
   for (let y = base - 2; y <= base; y++) poser(cx, y, 0x4a2c1a)
 
-  // Sol : congère jusqu'à la zone de saisie, puis un cadre autour de la zone et une bande en bas.
+  // Sol : congère qui s'arrête au-dessus de la zone de saisie ; la zone elle-même reste vide.
   for (let x = 0; x < L; x++) {
     for (let y = solY(x); y < zone; y++) {
       const fleur = p.fleurs.length > 0 && hash(x * 13 + y * 7) < 0.08
       poser(x, y, y === solY(x) ? p.sol[0]! : fleur ? pick(p.fleurs, x + y) : pick(p.sol, x * 13 + y * 7))
     }
-    for (let y = zone; y < H; y++) if (x < 2 || x >= L - 2 || y === H - 1) poser(x, y, pick(p.sol, x * 5 + y))
   }
 
   return { px: flou(px, L, H), cheminee, zone }
@@ -213,7 +212,7 @@ export function decor(cle: CleSaison, L: number, H: number, t: number): number[]
     }
   }
 
-  // Ce qui tombe (ou flotte), jamais dans la zone de saisie.
+  // Ce qui tombe (ou flotte) : seulement dans le ciel, jamais sur le sol ni autour de la zone de saisie.
   for (let k = 0; k < (L * H) / 600; k++) {
     const x0 = hash(k + 100) * L
     const phase = hash(k + 200) * 6.28
@@ -225,7 +224,7 @@ export function decor(cle: CleSaison, L: number, H: number, t: number): number[]
     }
     const course = zone + 4
     const y = ((t * s.chute * (0.7 + hash(k + 500) * 0.6) + hash(k + 600) * course) % course) - 2
-    if (y < zone - 1) doux(px, L, H, (((x0 + t * s.derive + Math.sin(t * 0.12 + phase) * 1.5) % L) + L) % L, y, couleur)
+    if (y < zone - 1) ciel((((x0 + t * s.derive + Math.sin(t * 0.12 + phase) * 1.5) % L) + L) % L, y, couleur)
   }
 
   return px

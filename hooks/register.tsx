@@ -2,7 +2,7 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { fond } from './decor'
 import { image } from './scene'
-import { saisonDu, sgr } from './saison'
+import { saisonDu } from './saison'
 
 const maintenant = async ($: EngineInterface) => saisonDu(new Date(await $.clock.now()))
 
@@ -78,22 +78,6 @@ export const register: Register = on => {
     return <Box paddingX={3}>{await next(e)}</Box>
   })
 
-  on('ui.render', { component: 'Placeholder' }, async ($, e, next) =>
-    next({ ...e, props: { ...e.props, text: (await maintenant($)).invite } }),
-  )
-
-  on('ui.render', { component: 'Spinner' }, async ($, e, next) =>
-    next({ ...e, props: { ...e.props, suffix: `${e.props.suffix} ${(await maintenant($)).emoji}` } }),
-  )
-
-  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    if (e.props.maxRows === 0) {
-      return next(e)
-    }
-    const s = await maintenant($)
-    const etiquette = sgr(s.couleurs[0], `${s.emoji} ${s.nom}`) + sgr(s.couleurs[2], ` · J-${s.jours}`)
-    const text = e.props.text ? `${etiquette}  ${e.props.text}` : etiquette
-
-    return next({ ...e, props: { ...e.props, text } })
-  })
+  // La barre de saisie est la même toute l'année : un texte d'invite neutre, sans décor de saison autour.
+  on('ui.render', { component: 'Placeholder' }, ($, e, next) => next({ ...e, props: { ...e.props, text: 'Type your message...' } }))
 }

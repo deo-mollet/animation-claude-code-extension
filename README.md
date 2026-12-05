@@ -12,13 +12,11 @@ Un mod qui habille le terminal aux couleurs de la saison en cours. La saison se 
 
 Ce qui change :
 
-- **Décor plein écran** (mode `/tui`) : un paysage de saison derrière toute l'interface, avec montagne, sapins, chalet aux fenêtres allumées et fumée qui monte, plus la neige, les feuilles ou les pétales qui tombent sur toute la fenêtre. La zone de saisie est posée dans un tas de feuilles (ou de neige, d'herbe selon la saison), le paysage est très légèrement flouté et les particules glissent en douceur. Il ne s'affiche que dans les zones vides : jamais par-dessus le texte.
+- **Décor plein écran** (mode `/tui`) : un paysage de saison derrière toute l'interface, avec montagne, sapins, chalet aux fenêtres allumées et fumée qui monte, plus la neige, les feuilles ou les pétales qui tombent sur toute la fenêtre. Le paysage s'arrête juste au-dessus de la barre de saisie, qui reste vide et immobile ; il est très légèrement flouté et les particules glissent en douceur dans le ciel. Il ne s'affiche que dans les zones vides : jamais par-dessus le texte.
 - **Réponses aérées** : une marge de chaque côté des réponses pour qu'elles ne collent pas aux bords.
 - **Scène animée en pixel art**, tout en haut de l'écran : des arbres de saison et ce qui tombe autour (feuilles d'automne, flocons, pétales, lucioles d'été sous le soleil). Elle reste dans l'en-tête et ne touche pas à la zone de saisie.
 - **Accueil** : le nombre de jours restants dans la saison sous le logo.
-- **Barre d'état** : l'étiquette de la saison en couleur (`❄ Hiver · J-42`), devant votre propre barre d'état si vous en avez une.
-- **Indicateur de travail** : le symbole de la saison s'ajoute à l'animation.
-- **Zone de saisie** : une phrase d'invite de saison quand elle est vide.
+- **Barre de saisie universelle** : la même toute l'année, sans animation au-dessus ni en dessous.
 
 Rien à configurer : le thème change de lui-même le jour où la saison change.
 
