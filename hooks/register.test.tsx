@@ -50,18 +50,17 @@ test('un outil observé tourne une seule fois et rend son résultat', async ($, 
   expect(r).toEqual(expect.objectContaining({ result: expect.objectContaining({ stdout: 'ok' }) }))
 })
 
-test('en plein écran, le paysage a sa bande au-dessus de la barre ; derrière le texte, seulement le ciel', async ($, on) => {
+test('en plein écran, le paysage a sa bande sous la barre de saisie', async ($, on) => {
   mock.clock(on, { now: MAINTENANT })
-  const props = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 30, bodyColumns: 100, scroll: { offset: 0, bodyRows: 30 }, view: {} }
-  const plein = { columns: 105, rows: 60, isFullscreen: true }
+  const props = { isDraft: false, isWorking: false, hint: '? for shortcuts' }
+  const plein = { columns: 100, rows: 60, isFullscreen: true }
 
-  const bande = await $.ui.mount({ plugin: 'animation-claude-code-extension', surface: 'terminal', component: 'AbovePrompt', props, viewport: plein })
-  const raster = await bande.find({ type: 'Raster' })
-  expect(raster?.props).toEqual(expect.objectContaining({ columns: 100, rows: 12 }))
+  const bande = await $.ui.mount({ plugin: 'animation-claude-code-extension', surface: 'terminal', component: 'PromptHint', props, viewport: plein })
+  expect((await bande.find({ type: 'Raster' }))?.props).toEqual(expect.objectContaining({ columns: 100, rows: 12 }))
   await bande.unmount()
 
   // Hors plein écran, la scène d'accueil suffit : pas de bande.
-  const ecran = await $.ui.mount({ plugin: 'animation-claude-code-extension', surface: 'terminal', component: 'AbovePrompt', props, viewport: { ...plein, isFullscreen: false } })
+  const ecran = await $.ui.mount({ plugin: 'animation-claude-code-extension', surface: 'terminal', component: 'PromptHint', props, viewport: { ...plein, isFullscreen: false } })
   expect(await ecran.find({ type: 'Raster' })).toBe(undefined)
   await ecran.unmount()
 })

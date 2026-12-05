@@ -42,6 +42,7 @@ test('derrière le texte, le ciel n’a que des points : jamais de bloc plein ni
         const px = decor(nuit(cle, plus), 120, 60, temps, 'ciel')
         expect(bloc(px, 120, 60)).toBe(false)
         expect(px.slice(120 * 42).every(c => c === VIDE)).toBe(true) // rien autour ni sous la barre
+        expect(px).toEqual(decor(nuit(cle, { ...plus, temps: null, evenement: null, activite: 'repos' }), 120, 60, temps, 'ciel')) // rien ne tombe ni ne passe
       }
     }
   }

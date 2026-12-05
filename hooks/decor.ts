@@ -158,9 +158,9 @@ function flou(px: readonly number[], L: number, H: number): number[] {
 
 let cache: (Fixe & { id: string }) | undefined
 
-// `bande` : le paysage complet, dans sa bande au-dessus de la barre de saisie (aucun texte ne passe dessus).
-// `ciel` : derrière le texte, seulement des points d'un pixel (étoiles, particules, étoile filante, feux) :
-// le terminal les cache sous les lettres et autour d'elles, jamais de case noire derrière une lettre.
+// `bande` : le paysage complet, dans sa bande sous la barre de saisie (aucun texte ne passe dessus).
+// `ciel` : derrière le texte, seulement de petites étoiles fixes, rien qui bouge : le terminal les cache sous les
+// lettres et autour d'elles, jamais de case noire derrière une lettre.
 export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande' | 'ciel' = 'bande'): number[] {
   const cle = a.cle
   const halloween = a.evenement === 'halloween'
@@ -255,6 +255,8 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
     }
   }
 
+  // Derrière le texte (mode ciel), rien ne bouge : seulement les petites étoiles fixes.
+  if (!bande) return px
   if (a.evenement === 'nouvel-an') feuxDArtifice(L, zone, t, ciel)
   if (a.temps === 'orage') eclair(L, zone, t, fixe)
 

@@ -12,7 +12,7 @@ const NOM = 'animation-claude-code-extension'
 // De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
 const RACCOURCIS = '↑ Rappel · ⇧⇥ Plan · ⚙ /config'
 const RANGEES = 8 // 16 pixels de haut
-const BANDE = 12 // le paysage au-dessus de la barre de saisie, en plein écran
+const BANDE = 12 // le paysage sous la barre de saisie, en plein écran
 const IMAGE_MS = 33 // 30 images par seconde
 const METEO_MS = 30 * 60_000
 
@@ -77,6 +77,8 @@ function ambianceA(ms: number): Ambiance {
     clair,
   }
 }
+
+const avecBande = (e: { viewport?: { isFullscreen?: boolean } }) => e.viewport?.isFullscreen === true && !sansCouleur
 
 function signaler(etat: Activite, ms: number) {
   if (activite.etat !== etat) {
@@ -247,21 +249,6 @@ export const register: Register = (on, options) => {
     return <Raster key="fond" columns={colonnes} rows={rangees} cells={fond(ambianceA(await $.clock.now()), colonnes, rangees, t, 'ciel')} />
   })
 
-  // Le paysage (chalet, sapin, montagne, fumée, bûcheron, fêtes) a sa propre bande juste au-dessus de la barre
-  // de saisie : aucun texte ne passe dessus. En plein écran seulement ; ailleurs, la scène d'accueil le remplace.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'terminal' || e.plugin !== NOM || e.viewport?.isFullscreen !== true || e.props.hasSurvey || sansCouleur) {
-      return next(e)
-    }
-    const colonnes = Math.min(e.props.bodyColumns, 512)
-    const rangees = Math.max(1, Math.min(BANDE, e.props.maxRows))
-    cibles.bande = { requestId: e.requestId, colonnes, rangees }
-    demarrer($)
-    const { Raster } = $.ui.resolve(e)
-
-    return <Raster key="paysage" columns={colonnes} rows={rangees} cells={fond(ambianceA(await $.clock.now()), colonnes, rangees, t)} />
-  })
-
   // En haut de l'écran, au-dessus du logo : la scène animée, loin de la zone de saisie.
   on('ui.render', { component: 'Welcome' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
@@ -299,14 +286,16 @@ export const register: Register = (on, options) => {
   // Claude Code ne laisse flotter qu'à `floatColumns` du bord droit : c'est ce qui fixe la longueur gagnée.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
     const largeur = e.props.floatColumns - 1
+    // La case couvre la barre, la ligne d'aide et les rangées dessous (le paysage en plein écran) ; les raccourcis restent en haut.
+    const dessous = avecBande(e) ? BANDE : SOUS_LA_BARRE
     if (e.surface !== 'terminal' || e.plugin !== NOM || largeur < RACCOURCIS.length + 4 || e.props.maxColumns < largeur) {
       return next(e)
     }
     const { Box, Text } = $.ui.resolve(e)
 
     return (
-      <Box width={largeur} height={4 + SOUS_LA_BARRE}>
-        <Box position="absolute" left={-1} bottom={1 + SOUS_LA_BARRE} width={RACCOURCIS.length + 5} flexDirection="column">
+      <Box width={largeur} height={4 + dessous}>
+        <Box position="absolute" left={-1} bottom={1 + dessous} width={RACCOURCIS.length + 5} flexDirection="column">
           <Text color="promptBorder">─╮</Text>
           <Text>
             <Text color="promptBorder"> │</Text>
@@ -318,12 +307,25 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // Des rangées vides sous la ligne d'aide remontent la barre.
+  // Sous la ligne d'aide : en plein écran, le paysage (chalet, sapin, montagne, fumée, bûcheron, fêtes) dans sa
+  // propre bande, où aucun texte ne passe ; ailleurs, des rangées vides qui remontent la barre.
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
       return next(e)
     }
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Text, Raster } = $.ui.resolve(e)
+    if (avecBande(e)) {
+      const colonnes = Math.min(e.viewport?.columns ?? 80, 512)
+      cibles.bande = { requestId: e.requestId, colonnes, rangees: BANDE }
+      demarrer($)
+
+      return (
+        <Box flexDirection="column">
+          {await next(e)}
+          <Raster key="paysage" columns={colonnes} rows={BANDE} cells={fond(ambianceA(await $.clock.now()), colonnes, BANDE, t)} />
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column">

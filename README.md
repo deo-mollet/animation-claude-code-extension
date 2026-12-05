@@ -30,7 +30,7 @@ A Claude Code mod that turns your terminal into a living pixel-art landscape: it
   - Setting `animations` to off gives a still image.
   - The mod follows Claude Code's light or dark theme.
 
-In full-screen mode (`/tui`), the landscape has its own 12-row band just above the prompt, so text never runs over it. Behind the conversation there are only one-pixel things (stars, snow, leaves, a shooting star), which the terminal hides under and around letters: no dark boxes behind the text. On the normal screen, a smaller animated scene sits at the top, above the logo.
+In full-screen mode (`/tui`), the landscape has its own 12-row band just below the prompt, so text never runs over it. Behind the conversation there are only a few still, twinkling stars: nothing moves behind the text and there are no dark boxes around letters. On the normal screen, a smaller animated scene sits at the top, above the logo.
 
 ## The `/saison` command
 
