@@ -16,7 +16,7 @@ Ce qui change :
 - **Réponses aérées** : une marge de chaque côté des réponses pour qu'elles ne collent pas aux bords.
 - **Scène animée en pixel art**, tout en haut de l'écran : des arbres de saison et ce qui tombe autour (feuilles d'automne, flocons, pétales, lucioles d'été sous le soleil). Elle reste dans l'en-tête et ne touche pas à la zone de saisie.
 - **Accueil** : le nombre de jours restants dans la saison sous le logo.
-- **Barre de saisie universelle** : la même toute l'année, sans animation au-dessus ni en dessous.
+- **Barre de saisie universelle** (mode plein écran) : son bout droit est arrondi et porte les raccourcis `↑ Re-ask · ⇧⇥ Plan · ⚙ /config`, dans la couleur des traits de la barre. Elle est la même toute l'année, sans animation au-dessus ni en dessous.
 
 Rien à configurer : le thème change de lui-même le jour où la saison change.
 

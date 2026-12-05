@@ -6,6 +6,8 @@ import { saisonDu } from './saison'
 
 const maintenant = async ($: EngineInterface) => saisonDu(new Date(await $.clock.now()))
 
+// De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
+const RACCOURCIS = '↑ Re-ask · ⇧⇥ Plan · ⚙ /config'
 const RANGEES = 8 // 16 pixels de haut
 const IMAGE_MS = 80 // ~12 images par seconde ; le temps de la scène avance en continu
 
@@ -76,6 +78,31 @@ export const register: Register = on => {
     const { Box } = $.ui.resolve(e)
 
     return <Box paddingX={3}>{await next(e)}</Box>
+  })
+
+  // La barre de saisie comme sur la scène de référence : son bout droit arrondi, avec les raccourcis.
+  // La boîte flotte sur les deux traits de la saisie, dans leur couleur ; la même en toute saison.
+  on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
+    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension' || e.props.floatColumns < RACCOURCIS.length + 4) {
+      return next(e)
+    }
+    const { Box, Text } = $.ui.resolve(e)
+
+    const trait = '─'.repeat(RACCOURCIS.length + 2)
+
+    // Pas de bord gauche : les traits de la saisie se prolongent jusqu'au coin arrondi.
+    return (
+      <Box width={0}>
+        <Box position="absolute" right={0} bottom={1} width={RACCOURCIS.length + 3} height={3} flexDirection="column">
+          <Text color="promptBorder">{trait}╮</Text>
+          <Text>
+            <Text color="#c8cde8"> {RACCOURCIS} </Text>
+            <Text color="promptBorder">│</Text>
+          </Text>
+          <Text color="promptBorder">{trait}╯</Text>
+        </Box>
+      </Box>
+    )
   })
 
   // La barre de saisie est la même toute l'année : un texte d'invite neutre, sans décor de saison autour.
