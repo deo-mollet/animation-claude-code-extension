@@ -7,7 +7,7 @@ import { saisonDu, sgr } from './saison'
 const maintenant = async ($: EngineInterface) => saisonDu(new Date(await $.clock.now()))
 
 const RANGEES = 8 // 16 pixels de haut
-const IMAGE_MS = 150
+const IMAGE_MS = 80 // ~12 images par seconde ; le temps de la scène avance en continu
 
 export const register: Register = on => {
   let taille = { colonnes: 0, cle: 'automne' as ReturnType<typeof saisonDu>['cle'] }
@@ -27,8 +27,8 @@ export const register: Register = on => {
     const colonnes = Math.min(e.props.columns, 512)
     const rangees = Math.min(e.props.rows, 256)
     decor = { colonnes, rangees, cle: s.cle }
-    minuterieFond ??= $.clock.every(200, () => {
-      tFond += 1
+    minuterieFond ??= $.clock.every(IMAGE_MS, () => {
+      tFond += IMAGE_MS / 200
       void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(decor.cle, decor.colonnes, decor.rangees, tFond) })
     })
     const { Raster } = $.ui.resolve(e)
@@ -52,7 +52,7 @@ export const register: Register = on => {
       taille = { colonnes, cle: s.cle }
       // Une seule minuterie ; un blit refusé (en-tête hors écran) ne coûte rien.
       minuterie ??= $.clock.every(IMAGE_MS, () => {
-        t += 1
+        t += IMAGE_MS / 150
         void $.ui.blit({ requestId: e.requestId, key: 'scene', cells: image(taille.cle, taille.colonnes, RANGEES, t) })
       })
     }
@@ -66,6 +66,16 @@ export const register: Register = on => {
         </Text>
       </Box>
     )
+  })
+
+  // Une marge de chaque côté des réponses seulement : le texte ne colle plus aux bords.
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    if (e.surface !== 'terminal') {
+      return next(e)
+    }
+    const { Box } = $.ui.resolve(e)
+
+    return <Box paddingX={3}>{await next(e)}</Box>
   })
 
   on('ui.render', { component: 'Placeholder' }, async ($, e, next) =>

@@ -27,6 +27,30 @@ export const hash = (n: number) => {
 
   return x - Math.floor(x)
 }
+// Ciel supposé sombre : sert à fondre les particules et le flou (le vrai fond du terminal est inconnu).
+export const CIEL = 0x0e1226
+
+export function melange(a: number, b: number, w: number): number {
+  const canal = (dec: number) => Math.round(((a >> dec) & 255) * (1 - w) + ((b >> dec) & 255) * w)
+
+  return (canal(16) << 16) | (canal(8) << 8) | canal(0)
+}
+
+// Pose un point à une position fractionnaire, réparti sur les deux pixels voisins en hauteur : mouvement fluide.
+export function doux(px: number[], L: number, H: number, x: number, y: number, c: number, surCiel = false) {
+  const xi = Math.round(x)
+  const y0 = Math.floor(y)
+  const f = y - y0
+
+  for (const [yi, w] of [[y0, 1 - f], [y0 + 1, f]] as const) {
+    if (xi < 0 || xi >= L || yi < 0 || yi >= H || w < 0.08) continue
+    const i = yi * L + xi
+    const dessous = px[i]!
+    if (surCiel && dessous !== VIDE) continue
+    px[i] = melange(dessous === VIDE ? CIEL : dessous, c, Math.sqrt(w))
+  }
+}
+
 export const pick = <T>(liste: readonly T[], n: number): T => liste[Math.floor(hash(n) * liste.length) % liste.length]!
 
 // Grille de pixels (largeur × hauteur) pour l'image numéro t.
@@ -88,14 +112,14 @@ export function pixels(cle: CleSaison, largeur: number, hauteur: number, t: numb
 
     if (s.lucioles) {
       if (Math.sin(t * 0.15 + phase) < 0.4) continue // clignote doucement
-      poser(x0 + Math.sin(t * 0.05 + phase) * 3, 4 + hash(k + 400) * (sol - 6) + Math.sin(t * 0.08 + phase), couleur)
+      doux(px, largeur, hauteur, x0 + Math.sin(t * 0.05 + phase) * 3, 4 + hash(k + 400) * (sol - 6) + Math.sin(t * 0.08 + phase), couleur)
       continue
     }
     const vitesse = s.chute * (0.7 + hash(k + 500) * 0.6)
     const course = hauteur + 4
     const y = ((t * vitesse + hash(k + 600) * course) % course) - 2
     const x = (((x0 + t * s.derive + Math.sin(t * 0.12 + phase) * 1.5) % largeur) + largeur) % largeur
-    poser(x, y, couleur)
+    doux(px, largeur, hauteur, x, y, couleur)
   }
 
   return px
