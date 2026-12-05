@@ -8,6 +8,8 @@ const maintenant = async ($: EngineInterface) => saisonDu(new Date(await $.clock
 
 // De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
 const RACCOURCIS = '↑ Re-ask · ⇧⇥ Plan · ⚙ /config'
+const PANNEAU = '#121833' // fond des réponses : bleu nuit, un ton au-dessus du ciel
+const LIGNE_MAX = 100
 const RANGEES = 8 // 16 pixels de haut
 const IMAGE_MS = 80 // ~12 images par seconde ; le temps de la scène avance en continu
 
@@ -70,14 +72,24 @@ export const register: Register = on => {
     )
   })
 
-  // Une marge de chaque côté des réponses seulement : le texte ne colle plus aux bords.
+  // Les réponses : une marge de chaque côté, un panneau uni et une largeur de lecture limitée.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
       return next(e)
     }
     const { Box } = $.ui.resolve(e)
+    // Claude Code refuse une largeur fixe autour de sa réponse : une marge droite calculée fait le même effet.
+    const surplus = Math.max(0, (e.viewport?.columns ?? 0) - 6 - LIGNE_MAX)
 
-    return <Box paddingX={3}>{await next(e)}</Box>
+    // Un panneau uni derrière la réponse : le décor ne passe plus entre les lignes. Une colonne de lecture
+    // de 100 caractères au plus : l'œil retrouve le début de la ligne suivante.
+    return (
+      <Box paddingLeft={3} paddingRight={3 + surplus}>
+        <Box backgroundColor={PANNEAU} paddingX={2}>
+          {await next(e)}
+        </Box>
+      </Box>
+    )
   })
 
   // La barre de saisie, plus courte : la case posée à sa droite lui prend ses colonnes. Le coin arrondi flotte

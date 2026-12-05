@@ -15,7 +15,7 @@ Les sapins, le chalet et le rocher sont des sprites dessinés pixel par pixel (f
 Ce qui change :
 
 - **Décor plein écran** (mode `/tui`) : un paysage de saison derrière toute l'interface, avec montagne, sapins, chalet aux fenêtres allumées et fumée qui monte, plus la neige, les feuilles ou les pétales qui tombent sur toute la fenêtre. Le paysage s'arrête juste au-dessus de la barre de saisie, qui reste vide et immobile ; il est très légèrement flouté et les particules glissent en douceur dans le ciel. Il ne s'affiche que dans les zones vides : jamais par-dessus le texte.
-- **Réponses aérées** : une marge de chaque côté des réponses pour qu'elles ne collent pas aux bords.
+- **Réponses lisibles** : chaque réponse est posée sur un panneau bleu nuit uni (le décor ne passe plus entre les lignes), avec des marges et des lignes de 100 caractères au plus.
 - **Scène animée en pixel art**, tout en haut de l'écran : des arbres de saison et ce qui tombe autour (feuilles d'automne, flocons, pétales, lucioles d'été sous le soleil). Elle reste dans l'en-tête et ne touche pas à la zone de saisie.
 - **Accueil** : le nombre de jours restants dans la saison sous le logo.
 - **Barre de saisie universelle** (mode plein écran) : plus courte, fermée par un coin arrondi, avec les raccourcis `↑ Re-ask · ⇧⇥ Plan · ⚙ /config` juste à sa droite. Elle est remontée de 2 lignes (`SOUS_LA_BARRE` dans `hooks/decor.ts`), la même toute l'année, sans rien qui bouge autour.
