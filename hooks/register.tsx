@@ -1,6 +1,6 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import { fond } from './decor'
+import { fond, MARGE_DROITE, SOUS_LA_BARRE } from './decor'
 import { image } from './scene'
 import { saisonDu } from './saison'
 
@@ -80,27 +80,43 @@ export const register: Register = on => {
     return <Box paddingX={3}>{await next(e)}</Box>
   })
 
-  // La barre de saisie comme sur la scène de référence : son bout droit arrondi, avec les raccourcis.
-  // La boîte flotte sur les deux traits de la saisie, dans leur couleur ; la même en toute saison.
+  // La barre de saisie comme sur la scène de référence : bout droit arrondi avec les raccourcis, puis une marge.
+  // Posée à droite de la saisie, la case lui prend ses colonnes : la barre est plus courte. Même en toute saison.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
-    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension' || e.props.floatColumns < RACCOURCIS.length + 4) {
+    const largeur = RACCOURCIS.length + 3 + MARGE_DROITE
+    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension' || e.props.maxColumns < largeur || e.props.floatColumns < largeur + 1) {
       return next(e)
     }
     const { Box, Text } = $.ui.resolve(e)
+    const trait = '─'.repeat(RACCOURCIS.length + 3) // + la colonne vide entre la saisie et la case
 
-    const trait = '─'.repeat(RACCOURCIS.length + 2)
-
-    // Pas de bord gauche : les traits de la saisie se prolongent jusqu'au coin arrondi.
+    // La case tient les rangées de la barre, de l'aide et du dessous ; le dessin flotte d'une colonne
+    // vers la gauche pour rejoindre les traits de la saisie sans trou.
     return (
-      <Box width={0}>
-        <Box position="absolute" right={0} bottom={1} width={RACCOURCIS.length + 3} height={3} flexDirection="column">
+      <Box width={largeur} height={4 + SOUS_LA_BARRE}>
+        <Box position="absolute" left={-1} bottom={1 + SOUS_LA_BARRE} width={RACCOURCIS.length + 4} flexDirection="column">
           <Text color="promptBorder">{trait}╮</Text>
           <Text>
-            <Text color="#c8cde8"> {RACCOURCIS} </Text>
+            <Text color="#c8cde8">  {RACCOURCIS} </Text>
             <Text color="promptBorder">│</Text>
           </Text>
           <Text color="promptBorder">{trait}╯</Text>
         </Box>
+      </Box>
+    )
+  })
+
+  // Des rangées vides sous la ligne d'aide remontent la barre ; le décor y met du sol.
+  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
+    if (e.surface !== 'terminal') {
+      return next(e)
+    }
+    const { Box, Text } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column">
+        {await next(e)}
+        {Array.from({ length: SOUS_LA_BARRE }, (_, i) => <Text key={String(i)}> </Text>)}
       </Box>
     )
   })
