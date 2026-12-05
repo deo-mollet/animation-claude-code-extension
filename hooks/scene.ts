@@ -28,7 +28,7 @@ export const hash = (n: number) => {
   return x - Math.floor(x)
 }
 // Ciel supposé sombre : sert à fondre les particules et le flou (le vrai fond du terminal est inconnu).
-export const CIEL = 0x0e1226
+export const CIEL = 0x0b1026
 
 export function melange(a: number, b: number, w: number): number {
   const canal = (dec: number) => Math.round(((a >> dec) & 255) * (1 - w) + ((b >> dec) & 255) * w)
