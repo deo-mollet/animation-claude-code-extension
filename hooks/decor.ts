@@ -1,32 +1,49 @@
 // Décor plein écran, même composition pour chaque saison : grand sapin à gauche, forêt au loin,
 // montagne et chalet fumant à droite, flocons ou étoiles dans le ciel, zone de saisie dégagée en bas.
 import { CIEL, cellules, doux, hash, melange, pick, STYLES, VIDE, type CleSaison } from './scene'
+import { CHALET, PIN_GRAND, PIN_MOYEN, PIN_PETIT, ROCHER, SAPIN, type Sprite } from './sprites'
 
 type Palette = {
   sol: readonly number[] // neige, feuilles ou herbe
   fleurs: readonly number[] // points de couleur dans le sol et les arbres
-  foret: readonly number[]
-  cime: number
-  sapin: readonly number[]
-  givre: readonly number[] // ce qui se pose sur les branches : neige, feuilles, fleurs, reflets
   montagne: readonly [number, number, number] // face éclairée, face à l'ombre, arête
-  toit: readonly number[]
   astres: readonly [number, number] // grands flocons ou étoiles, petites étincelles
 }
 
 const PALETTES: Record<CleSaison, Palette> = {
-  hiver: { sol: [0xeef2ff, 0xdde4fa, 0xc8d2f2, 0xb4c0ea], fleurs: [], foret: [0x1a2448, 0x202c55, 0x253260], cime: 0x3c4b80, sapin: [0x1d3b35, 0x24473f, 0x2c5548], givre: [0xf1f4ff, 0xdbe2fa, 0xc5cff0], montagne: [0x3d4a78, 0x2b3459, 0x5a6aa0], toit: [0xf1f4ff, 0xd9e0f7, 0xb9c4ea], astres: [0xe9eeff, 0x8fa8ff] },
-  automne: { sol: [0xc8551d, 0xe07a2a, 0xb0401a, 0xf0a03a, 0x8a3a18], fleurs: [], foret: [0x261b33, 0x2e2140, 0x35263f], cime: 0x8a3d1e, sapin: [0x1e3d2b, 0x25482f, 0x2f5a3a], givre: [0xe07a2a, 0xc8551d, 0xf0a03a], montagne: [0x4a3f66, 0x372f52, 0x6c5d8c], toit: [0x8f3a22, 0x7a2e1a, 0xe07a2a], astres: [0xffe0a3, 0xf5b971] },
-  printemps: { sol: [0x5fbf5f, 0x4caf50, 0x7bd17b, 0x3f9a48], fleurs: [0xf783ac, 0xfcc2d7, 0xffffff, 0xffe066], foret: [0x14352a, 0x183d31, 0x1d4638], cime: 0x2f7a52, sapin: [0x1f5a3a, 0x266b45, 0x2d7a4f], givre: [0xf783ac, 0xfcc2d7, 0xffdeeb], montagne: [0x4a5a8a, 0x384670, 0xe6ecff], toit: [0x7a3a2a, 0x8f4a32, 0x5f8f4a], astres: [0xfff3c4, 0xc9d6ff] },
-  ete: { sol: [0x3e9e48, 0x4caf50, 0x2f8a3c, 0x5cb85c], fleurs: [0xffe066, 0xffffff], foret: [0x10301c, 0x143823, 0x18402a], cime: 0x2f6b3e, sapin: [0x1a4d2e, 0x205a36, 0x276b40], givre: [0x3a8a4f, 0x4caf50], montagne: [0x3e5a86, 0x2f466c, 0x5f7fae], toit: [0x8f3a22, 0x7a2e1a, 0xa94a2a], astres: [0xfff7d6, 0xffe58a] },
+  hiver: { sol: [0xeef2ff, 0xdde4fa, 0xc8d2f2, 0xb4c0ea], fleurs: [], montagne: [0x3d4a78, 0x2b3459, 0x5a6aa0], astres: [0xe9eeff, 0x8fa8ff] },
+  automne: { sol: [0xc8551d, 0xe07a2a, 0xb0401a, 0xf0a03a, 0x8a3a18], fleurs: [], montagne: [0x4a3f66, 0x372f52, 0x6c5d8c], astres: [0xffe0a3, 0xf5b971] },
+  printemps: { sol: [0x5fbf5f, 0x4caf50, 0x7bd17b, 0x3f9a48], fleurs: [0xf783ac, 0xfcc2d7, 0xffffff, 0xffe066], montagne: [0x4a5a8a, 0x384670, 0xe6ecff], astres: [0xfff3c4, 0xc9d6ff] },
+  ete: { sol: [0x3e9e48, 0x4caf50, 0x2f8a3c, 0x5cb85c], fleurs: [0xffe066, 0xffffff], montagne: [0x3e5a86, 0x2f466c, 0x5f7fae], astres: [0xfff7d6, 0xffe58a] },
+}
+
+// Les lettres de chaque sprite que la saison recolore ; le reste garde les couleurs d'hiver des sprites.
+type Recolor = Readonly<Record<string, number>>
+const SPRITES_SAISON: Record<CleSaison, { sapin: Recolor; chalet: Recolor; rocher: Recolor; pin: Recolor }> = {
+  hiver: { sapin: {}, chalet: {}, rocher: {}, pin: {} },
+  automne: {
+    sapin: { s: 0xf0a03a, S: 0xc8551d, l: 0x3d6b4a, n: 0x25482f, d: 0x1b3524, k: 0x112217 },
+    chalet: { r: 0xc8551d, R: 0x8f3a22 },
+    rocher: { s: 0xe07a2a, S: 0xb0401a },
+    pin: { h: 0x8a3d1e, f: 0x2e2140, F: 0x261b33 },
+  },
+  printemps: {
+    sapin: { s: 0xfcc2d7, S: 0xf783ac, l: 0x4f9a63, n: 0x2d7a4f, d: 0x1f5a3a, k: 0x143d28 },
+    chalet: { r: 0x6f9a45, R: 0x4e7a32 },
+    rocher: { s: 0x7bd17b, S: 0x4caf50 },
+    pin: { h: 0x2f7a52, f: 0x183d31, F: 0x14352a },
+  },
+  ete: {
+    sapin: { s: 0x6cc070, S: 0x3a8a4f, l: 0x4caf50, n: 0x2b8a3e, d: 0x1e5631, k: 0x13331c },
+    chalet: { r: 0xa94a2a, R: 0x7a2e1a },
+    rocher: { s: 0x5cb85c, S: 0x2f8a3c },
+    pin: { h: 0x2f6b3e, f: 0x143823, F: 0x10301c },
+  },
 }
 
 const FLOU = 0.03 // le « mini-flou » : chaque pixel prend 3 % de la moyenne de ses voisins
 export const SOUS_LA_BARRE = 2 // rangées vides ajoutées sous la ligne d'aide : remontent la barre
 const ZONE_SAISIE = 7 + SOUS_LA_BARRE // rangées du bas sans animation : barre, aide, ligne d'état
-const BOIS = [0x6e3b22, 0x5a2f1b] as const
-const POUTRE = 0x3f2113
-const FENETRE = [0xffb347, 0xffd27a] as const
 const FUMEE = [0xc3c8da, 0x8d93ad, 0x5d6487] as const // du bas vers le haut
 
 // Positions relatives prises sur l'image de référence.
@@ -58,75 +75,35 @@ function paysage(cle: CleSaison, L: number, H: number): Fixe {
     }
   }
 
-  // Forêt de silhouettes au loin.
-  for (let cx = Math.round(L * 0.06); cx < L + 2; cx += 2 + Math.floor(hash(cx) * 3)) {
-    const h = Math.round(H * 0.05 + hash(cx + 9) * H * 0.09)
-    const base = solY(cx) + 1
-    for (let dy = 0; dy < h; dy++) {
-      const demi = Math.floor(dy * 0.5)
-      for (let x = -demi; x <= demi; x++) poser(cx + x, base - h + dy, dy === 0 ? p.cime : pick(p.foret, cx * 3 + dy * 17 + x * 29))
-    }
+  const r = SPRITES_SAISON[cle]
+  const tampon = (sp: Sprite, x0: number, y0: number, recolor: Recolor) =>
+    sp.grille.forEach((ligne, y) => {
+      for (let x = 0; x < ligne.length; x++) if (ligne[x] !== '.') poser(x0 + x, y0 + y, recolor[ligne[x]!] ?? sp.palette[ligne[x]!]!)
+    })
+  // Chaque sprite est posé le pied enfoui d'une ou deux rangées : le sol, dessiné après, le recouvre.
+  const planter = (sp: Sprite, cx: number, enfoui: number, recolor: Recolor) =>
+    tampon(sp, cx - Math.floor(sp.largeur / 2), solY(cx) + enfoui - sp.hauteur, recolor)
+
+  // Forêt au loin : trois tailles de sapins.
+  for (let cx = Math.round(L * 0.06); cx < L + 4; cx += 3 + Math.floor(hash(cx) * 3)) {
+    const tirage = hash(cx + 9)
+    planter(tirage < 0.3 ? PIN_GRAND : tirage < 0.7 ? PIN_MOYEN : PIN_PETIT, cx, 2, r.pin)
   }
 
-  // Rocher couvert, à gauche du chalet.
-  const rx = Math.round(L * 0.775)
-  for (let x = -4; x <= 4; x++) {
-    const haut = Math.round(Math.sqrt(16 - x * x) * 0.8)
-    for (let y = 0; y <= haut; y++) poser(rx + x, solY(rx) - y + 1, y >= haut - 1 ? pick(p.sol, x + y) : 0x4a5070)
-  }
+  // Rocher, à gauche du chalet.
+  planter(ROCHER, Math.round(L * 0.775), 2, r.rocher)
 
-  // Chalet : partie gauche avec la cheminée, pignon à droite.
+  // Chalet ; la fumée part du haut de sa cheminée (colonne 4 du sprite).
   let cheminee: [number, number] | null = null
   if (L >= 70) {
-    const w = Math.max(20, Math.round(L * 0.13))
-    const x0 = Math.min(Math.round(L * 0.84), L - w - 2)
-    const g = Math.round(w * 0.42) // largeur de la partie gauche
-    const yb = solY(x0 + w / 2) + 1
-    const hm = Math.max(8, Math.round(H * 0.09))
-    for (let y = 0; y < hm; y++) for (let x = 0; x < w; x++) poser(x0 + x, yb - hm + y, x === 0 || x === g || x === w - 1 ? POUTRE : BOIS[y % 2]!)
-    const vitre = (x1: number, y1: number, lw: number, lh: number, croix: boolean) => {
-      for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
-        const cadre = croix && (x === Math.floor(lw / 2) || y === Math.floor(lh / 2))
-        poser(x1 + x, y1 + y, cadre ? POUTRE : FENETRE[(x + y) % 2]!)
-      }
-    }
-    const fh = hm - 4
-    vitre(x0 + 2, yb - fh - 2, 2, fh, false)
-    vitre(x0 + g - 4, yb - fh - 1, 3, fh - 1, false)
-    vitre(x0 + g + 2, yb - fh - 2, w - g - 4, fh, true)
-    // Toit en pente de la partie gauche.
-    for (let y = 0; y < 3; y++) for (let x = -1; x <= g + 1; x++) poser(x0 + x, yb - hm - 1 - y + Math.floor((g - x) / 6), y === 2 ? p.toit[0]! : pick(p.toit, x + y))
-    // Pignon : triangle de bois bordé d'un toit épais.
-    const ax = x0 + g + (w - g) / 2
-    const gh = Math.round((w - g) / 2) + 1
-    for (let r = 0; r <= gh; r++) {
-      const demi = r + 1
-      for (let x = Math.floor(ax - demi - 1); x <= Math.ceil(ax + demi + 1); x++) {
-        const bord = demi + 1 - Math.abs(x - ax)
-        if (bord < 0) continue
-        poser(x, yb - hm - gh + r, bord <= 1.6 ? pick(p.toit, x + r) : BOIS[r % 2]!)
-      }
-    }
-    // Cheminée sur la partie gauche.
-    for (let y = 0; y < 6; y++) for (let x = 0; x < 2; x++) poser(x0 + 3 + x, yb - hm - 4 - y, y === 5 ? p.toit[0]! : 0x5c3a2a)
-    cheminee = [x0 + 3.5, yb - hm - 10]
+    const x0 = Math.min(Math.round(L * 0.84), L - CHALET.largeur - 1)
+    const y0 = solY(x0 + 13) + 2 - CHALET.hauteur
+    tampon(CHALET, x0, y0, r.chalet)
+    cheminee = [x0 + 4, y0 - 1]
   }
 
   // Grand sapin à gauche, en partie coupé par le bord.
-  const cx = Math.round(L * 0.025) + 1
-  const base = solY(cx) + 1
-  const ht = Math.round(H * 0.32)
-  const largeur = Math.round(L * 0.05) + 3
-  for (let y = base - ht; y < base - 1; y++) {
-    const rel = (y - (base - ht)) / ht
-    const etage = (rel * 5) % 1
-    const demi = Math.round((0.5 + rel * largeur) * (0.55 + 0.45 * etage))
-    for (let x = -demi; x <= demi; x++) {
-      const pose = etage < 0.3 && hash(x * 7 + y) < 0.75 && p.givre.length > 0
-      poser(cx + x, y, pose ? pick(p.givre, x + y) : pick(p.sapin, x * 3 + y * 5))
-    }
-  }
-  for (let y = base - 2; y <= base; y++) poser(cx, y, 0x4a2c1a)
+  planter(SAPIN, Math.round(L * 0.025) + 1, 3, r.sapin)
 
   // Sol : congère qui s'arrête au-dessus de la zone de saisie ; tout ce qui est autour et sous la barre reste vide.
   for (let x = 0; x < L; x++) {

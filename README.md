@@ -10,6 +10,8 @@ Un mod qui habille le terminal aux couleurs de la saison en cours. La saison se 
 | ❦ Automne | 22 sept. → 20 déc. | rouille, citrouille, ocre |
 | ❄ Hiver | 21 déc. → 19 mars | glace, bleu givre, blanc |
 
+Les sapins, le chalet et le rocher sont des sprites dessinés pixel par pixel (format « sprite text », dans `hooks/sprites.ts`) ; chaque saison ne change que leurs couleurs.
+
 Ce qui change :
 
 - **Décor plein écran** (mode `/tui`) : un paysage de saison derrière toute l'interface, avec montagne, sapins, chalet aux fenêtres allumées et fumée qui monte, plus la neige, les feuilles ou les pétales qui tombent sur toute la fenêtre. Le paysage s'arrête juste au-dessus de la barre de saisie, qui reste vide et immobile ; il est très légèrement flouté et les particules glissent en douceur dans le ciel. Il ne s'affiche que dans les zones vides : jamais par-dessus le texte.
