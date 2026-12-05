@@ -24,13 +24,13 @@ A Claude Code mod that turns your terminal into a living pixel-art landscape: it
 - **Holidays.** Lights on the big fir in December, pumpkins in late October, fireworks on New Year's Eve, and on the day a season changes, a mix of the old season's particles and the new one's.
 - **A little different every day.** The forest and the stars are seeded by the date.
 - **Real weather (opt-in).** Rain, snow, storms with lightning, clouds and wind, from [Open-Meteo](https://open-meteo.com) (free, no key). Only the city name you set and rounded coordinates are sent.
-- **Battery-friendly.** The animation runs at about 12 fps while Claude works. After a minute with no activity it drops to about 2 fps.
+- **Smooth.** 30 fps, with the scene's time tied to the clock (a late frame never makes it jump) and particles placed between pixels. A frame takes about 1 ms to compute.
 - **Accessible:**
   - `NO_COLOR` turns the scenery off.
   - Setting `animations` to off gives a still image.
   - The mod follows Claude Code's light or dark theme.
 
-The full-screen scenery shows in `/tui` mode. On the normal screen, a smaller animated scene sits at the top, above the logo.
+In full-screen mode (`/tui`), the landscape has its own 12-row band just above the prompt, so text never runs over it. Behind the conversation there are only one-pixel things (stars, snow, leaves, a shooting star), which the terminal hides under and around letters: no dark boxes behind the text. On the normal screen, a smaller animated scene sits at the top, above the logo.
 
 ## The `/saison` command
 

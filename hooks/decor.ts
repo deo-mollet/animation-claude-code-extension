@@ -64,7 +64,7 @@ type Fixe = {
   bucheron: [number, number] | null // coin haut gauche du bûcheron, à gauche du chalet
 }
 
-function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boolean): Fixe {
+function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boolean, zone: number): Fixe {
   const p = PALETTES[cle]
   const px: number[] = new Array(L * H).fill(VIDE)
   const poser = (x: number, y: number, c: number) => {
@@ -75,8 +75,7 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
 
     return yi * L + xi
   }
-  const zone = H - ZONE_SAISIE * 2
-  const solY = (x: number) => zone - 5 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1) - (x < L * 0.09 ? 3 : 0)
+  const solY = (x: number) => zone - 4 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1) - (x < L * 0.09 ? 3 : 0)
 
   // Montagne derrière le chalet.
   const sx = Math.round(L * 0.8)
@@ -159,15 +158,20 @@ function flou(px: readonly number[], L: number, H: number): number[] {
 
 let cache: (Fixe & { id: string }) | undefined
 
-export function decor(a: Ambiance, L: number, H: number, t: number): number[] {
+// `bande` : le paysage complet, dans sa bande au-dessus de la barre de saisie (aucun texte ne passe dessus).
+// `ciel` : derrière le texte, seulement des points d'un pixel (étoiles, particules, étoile filante, feux) :
+// le terminal les cache sous les lettres et autour d'elles, jamais de case noire derrière une lettre.
+export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande' | 'ciel' = 'bande'): number[] {
   const cle = a.cle
   const halloween = a.evenement === 'halloween'
+  const bande = mode === 'bande'
   const id = `${cle}:${L}:${H}:${a.graine}:${halloween}:${CIEL}`
-  if (cache?.id !== id) cache = { id, ...paysage(cle, L, H, a.graine, halloween) }
-  const { zone, cheminee } = cache
+  if (bande && cache?.id !== id) cache = { id, ...paysage(cle, L, H, a.graine, halloween, H) }
+  const fixeDuPaysage = bande ? cache! : { px: new Array<number>(L * H).fill(VIDE), cheminee: null, zone: H - ZONE_SAISIE * 2, fenetres: [], guirlande: [], bucheron: null }
+  const { zone, cheminee } = fixeDuPaysage
   const p = PALETTES[cle]
   const g = a.graine
-  const px = cache.px.slice()
+  const px = fixeDuPaysage.px.slice()
   const ciel: Pinceau = (x, y, c) => doux(px, L, H, x, y, encre(a, c), true)
   const fixe: Pinceau = (x, y, c) => {
     const xi = Math.round(x)
@@ -184,7 +188,7 @@ export function decor(a: Ambiance, L: number, H: number, t: number): number[] {
   }
   // Grands flocons (ou étoiles) en étoile à 8 branches, qui pulsent doucement : la nuit seulement.
   if (a.jour < 0.3) {
-    GRANDS_ASTRES.forEach(([fx, fy], i) => {
+    if (bande) GRANDS_ASTRES.forEach(([fx, fy], i) => {
       const x = Math.min(L - 3, Math.max(2, Math.round(fx * L)))
       const y = Math.max(2, Math.round(fy * H))
       const grand = Math.sin(t * 0.1 + i * 1.7) > -0.4
@@ -208,23 +212,25 @@ export function decor(a: Ambiance, L: number, H: number, t: number): number[] {
     })
   }
 
-  soleilEtLune(a, L, Math.round(H * 0.08), Math.round(zone * 0.75), fixe)
-  nuages(a, L, zone, t, fixe)
+  if (bande) {
+    soleilEtLune(a, L, 3, Math.round(zone * 0.6), fixe)
+    nuages(a, L, zone, t, fixe)
+  }
 
   // Fenêtres : allumées la nuit ; elles vacillent pendant que Claude réfléchit.
   const pense = a.activite === 'reflexion' || a.activite === 'outil'
-  for (const i of cache.fenetres) {
+  for (const i of fixeDuPaysage.fenetres) {
     if (pense) px[i] = Math.sin(t * 0.9) > 0 ? melange(px[i]!, 0xfff1c0, 0.5) : px[i]!
     else if (a.jour > 0.6) px[i] = FENETRE_ETEINTE
   }
 
   // Guirlande de Noël qui clignote sur le grand sapin.
-  if (a.evenement === 'noel') cache.guirlande.forEach((i, k) => (px[i] = pick(LUMIERES, k + Math.floor(t * 0.15))))
+  if (a.evenement === 'noel') fixeDuPaysage.guirlande.forEach((i, k) => (px[i] = pick(LUMIERES, k + Math.floor(t * 0.15))))
 
   // Le bûcheron fend du bois tant qu'une commande tourne.
-  if (cache.bucheron && a.activite === 'outil') {
+  if (fixeDuPaysage.bucheron && a.activite === 'outil') {
     const sp = BUCHERON[Math.floor(t * 0.4) % 2]!
-    const [x0, y0] = cache.bucheron
+    const [x0, y0] = fixeDuPaysage.bucheron
     sp.grille.forEach((ligne, y) => {
       for (let x = 0; x < ligne.length; x++) {
         const i = (y0 + y) * L + x0 + x
@@ -302,5 +308,5 @@ function eclair(L: number, zone: number, t: number, poser: Pinceau) {
   }
 }
 
-export const fond = (a: Ambiance, colonnes: number, rangees: number, t: number) =>
-  cellules(decor(a, colonnes, rangees * 2, t), colonnes, rangees)
+export const fond = (a: Ambiance, colonnes: number, rangees: number, t: number, mode: 'bande' | 'ciel' = 'bande') =>
+  cellules(decor(a, colonnes, rangees * 2, t, mode), colonnes, rangees)

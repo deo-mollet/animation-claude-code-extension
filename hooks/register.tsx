@@ -12,8 +12,8 @@ const NOM = 'animation-claude-code-extension'
 // De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
 const RACCOURCIS = '↑ Rappel · ⇧⇥ Plan · ⚙ /config'
 const RANGEES = 8 // 16 pixels de haut
-const IMAGE_MS = 80 // ~12 images par seconde quand ça bouge
-const REPOS_MS = 60_000 // sans activité depuis une minute : ~2 images par seconde
+const BANDE = 12 // le paysage au-dessus de la barre de saisie, en plein écran
+const IMAGE_MS = 33 // 30 images par seconde
 const METEO_MS = 30 * 60_000
 
 const TEMPS: readonly Temps[] = ['clair', 'nuages', 'pluie', 'neige', 'orage']
@@ -35,7 +35,6 @@ const date = (ms: number) => new Date(ms).toLocaleString('fr-CA', { day: 'numeri
 const reglages = { sud: false, anime: true, ville: '', avecMeteo: false, fond: 'auto' }
 // Ce que Claude fait ; l'heure de la dernière activité règle la cadence des images.
 let activite = { etat: 'repos' as Activite, depuis: 0 }
-let derniere = 0
 let enCours = false
 let outils = 0
 // Ce que `/saison` force, la météo réelle, le fond et NO_COLOR.
@@ -44,10 +43,15 @@ let meteo: { temps: Temps; vent: number; lieu: string } | { erreur: string } | n
 let clair = false
 let sansCouleur = false
 // Une seule minuterie dessine le décor plein écran et la scène d'accueil, à la cadence voulue.
-const cibles: { fond?: { colonnes: number; rangees: number }; scene?: { requestId: string; colonnes: number } } = {}
+const cibles: {
+  fond?: { colonnes: number; rangees: number }
+  bande?: { requestId: string; colonnes: number; rangees: number }
+  scene?: { requestId: string; colonnes: number }
+} = {}
 let minuterie: Timer | undefined
 let n = 0
 let t = 0
+let origine: number | undefined // le temps de la scène suit l'horloge : une image en retard ne fait pas sauter l'animation
 let sale = false // une réaction ou un `/saison` : redessiner tout de suite
 
 function ambianceA(ms: number): Ambiance {
@@ -79,20 +83,20 @@ function signaler(etat: Activite, ms: number) {
     activite = { etat, depuis: ms }
     sale = true
   }
-  derniere = ms
 }
 
 function demarrer($: EngineInterface) {
   minuterie ??= $.clock.every(IMAGE_MS, async () => {
     const ms = await $.clock.now()
-    const actif = enCours || ms - derniere < REPOS_MS
-    if (reglages.anime) t += IMAGE_MS / 200
+    origine ??= ms - t * 200
+    if (reglages.anime) t = (ms - origine) / 200
     // Sans animation : une image fixe, redessinée toutes les ~50 s pour suivre l'heure.
-    const tous = !reglages.anime ? 600 : actif ? 1 : 6
+    const tous = reglages.anime ? 1 : 1500
     if (n++ % tous !== 0 && !sale) return
     sale = false
     const a = ambianceA(ms)
-    if (cibles.fond) void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(a, cibles.fond.colonnes, cibles.fond.rangees, t) })
+    if (cibles.fond) void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(a, cibles.fond.colonnes, cibles.fond.rangees, t, 'ciel') })
+    if (cibles.bande) void $.ui.blit({ requestId: cibles.bande.requestId, key: 'paysage', cells: fond(a, cibles.bande.colonnes, cibles.bande.rangees, t) })
     if (cibles.scene) void $.ui.blit({ requestId: cibles.scene.requestId, key: 'scene', cells: image(a, cibles.scene.colonnes, RANGEES, (t * 4) / 3) })
   })
 }
@@ -228,8 +232,8 @@ export const register: Register = (on, options) => {
     }
   })
 
-  // Mode plein écran (/tui) : le décor de saison derrière toute l'interface.
-  // Le terminal ne le montre que dans les cases vides : jamais sur le texte ni la zone de saisie.
+  // Mode plein écran (/tui) : derrière le texte, seulement le ciel (points d'un pixel : étoiles, neige, feuilles).
+  // Le terminal ne les montre que dans les cases vides, et rien de plein ne laisse de case noire autour d'une lettre.
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.plugin !== NOM || sansCouleur) {
       return next(e)
@@ -240,7 +244,22 @@ export const register: Register = (on, options) => {
     demarrer($)
     const { Raster } = $.ui.resolve(e)
 
-    return <Raster key="fond" columns={colonnes} rows={rangees} cells={fond(ambianceA(await $.clock.now()), colonnes, rangees, t)} />
+    return <Raster key="fond" columns={colonnes} rows={rangees} cells={fond(ambianceA(await $.clock.now()), colonnes, rangees, t, 'ciel')} />
+  })
+
+  // Le paysage (chalet, sapin, montagne, fumée, bûcheron, fêtes) a sa propre bande juste au-dessus de la barre
+  // de saisie : aucun texte ne passe dessus. En plein écran seulement ; ailleurs, la scène d'accueil le remplace.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.plugin !== NOM || e.viewport?.isFullscreen !== true || e.props.hasSurvey || sansCouleur) {
+      return next(e)
+    }
+    const colonnes = Math.min(e.props.bodyColumns, 512)
+    const rangees = Math.max(1, Math.min(BANDE, e.props.maxRows))
+    cibles.bande = { requestId: e.requestId, colonnes, rangees }
+    demarrer($)
+    const { Raster } = $.ui.resolve(e)
+
+    return <Raster key="paysage" columns={colonnes} rows={rangees} cells={fond(ambianceA(await $.clock.now()), colonnes, rangees, t)} />
   })
 
   // En haut de l'écran, au-dessus du logo : la scène animée, loin de la zone de saisie.

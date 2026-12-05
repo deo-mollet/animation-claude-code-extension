@@ -47,18 +47,22 @@ export function melange(a: number, b: number, w: number): number {
   return (canal(16) << 16) | (canal(8) << 8) | canal(0)
 }
 
-// Pose un point à une position fractionnaire, réparti sur les deux pixels voisins en hauteur : mouvement fluide.
+// Pose un point à une position fractionnaire, réparti sur les quatre pixels voisins : mouvement fluide, sans sauts.
 export function doux(px: number[], L: number, H: number, x: number, y: number, c: number, surCiel = false) {
-  const xi = Math.round(x)
+  const x0 = Math.floor(x)
   const y0 = Math.floor(y)
-  const f = y - y0
+  const fx = x - x0
+  const fy = y - y0
 
-  for (const [yi, w] of [[y0, 1 - f], [y0 + 1, f]] as const) {
-    if (xi < 0 || xi >= L || yi < 0 || yi >= H || w < 0.08) continue
-    const i = yi * L + xi
-    const dessous = px[i]!
-    if (surCiel && dessous !== VIDE) continue
-    px[i] = melange(dessous === VIDE ? CIEL : dessous, c, Math.sqrt(w))
+  for (const [xi, wx] of [[x0, 1 - fx], [x0 + 1, fx]] as const) {
+    for (const [yi, wy] of [[y0, 1 - fy], [y0 + 1, fy]] as const) {
+      const w = wx * wy
+      if (xi < 0 || xi >= L || yi < 0 || yi >= H || w < 0.08) continue
+      const i = yi * L + xi
+      const dessous = px[i]!
+      if (surCiel && dessous !== VIDE) continue
+      px[i] = melange(dessous === VIDE ? CIEL : dessous, c, Math.sqrt(w))
+    }
   }
 }
 

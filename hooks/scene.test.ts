@@ -23,21 +23,38 @@ test('encode 12 octets par cellule', () => {
   expect(atob(image(nuit('automne'), 30, 8, 3)).length).toBe(30 * 8 * 12)
 })
 
-test('le décor plein écran garde le ciel libre et pose le paysage en bas', () => {
-  for (const cle of SAISONS) {
-    for (const jour of [0, 1]) {
-      const px = decor(nuit(cle, { jour, course: 0.5 }), 120, 60, 10)
-      const ciel = px.slice(0, 120 * 20).filter(c => c === VIDE).length
-      expect(ciel).toBeGreaterThan(120 * 20 * 0.85) // le haut reste presque vide
-      expect(px.slice(120 * 40, 120 * 46).some(c => c !== VIDE)).toBe(true) // le paysage est juste au-dessus
+test('derrière le texte, le ciel n’a que des points : jamais de bloc plein ni rien sous la barre', () => {
+  // Un bloc plein de 4×4 pixels (4 cases sur 2 rangées) donnerait des cases noires autour des lettres posées dessus.
+  const bloc = (px: readonly number[], L: number, H: number) => {
+    for (let y = 0; y + 3 < H; y++) {
+      for (let x = 0; x + 3 < L; x++) {
+        let plein = true
+        for (let dy = 0; dy < 4 && plein; dy++) for (let dx = 0; dx < 4 && plein; dx++) plein = px[(y + dy) * L + x + dx] !== VIDE
+        if (plein) return true
+      }
     }
-    for (const temps of [0, 7, 33]) {
-      for (const plus of [{}, { temps: 'orage' as const }, { evenement: 'nouvel-an' as const }, { activite: 'fini' as const, ecoule: 0.5 }]) {
-        expect(decor(nuit(cle, plus), 120, 60, temps).slice(120 * 42).every(c => c === VIDE)).toBe(true) // rien autour ni sous la barre
+
+    return false
+  }
+  for (const cle of SAISONS) {
+    for (const plus of [{}, { jour: 1, course: 0.5 }, { temps: 'pluie' as const }, { evenement: 'nouvel-an' as const }, { activite: 'fini' as const, ecoule: 0.5 }]) {
+      for (const temps of [0, 7, 33]) {
+        const px = decor(nuit(cle, plus), 120, 60, temps, 'ciel')
+        expect(bloc(px, 120, 60)).toBe(false)
+        expect(px.slice(120 * 42).every(c => c === VIDE)).toBe(true) // rien autour ni sous la barre
       }
     }
   }
-  expect(atob(fond(nuit('hiver'), 120, 30, 0)).length).toBe(120 * 30 * 12)
+})
+
+test('la bande pose le paysage en bas et garde du ciel en haut', () => {
+  for (const cle of SAISONS) {
+    const px = decor(nuit(cle), 120, 24, 10)
+    expect(px.slice(120 * 22).every(c => c !== VIDE)).toBe(true) // sol plein
+    expect(px.slice(0, 120 * 4).filter(c => c === VIDE).length).toBeGreaterThan(120 * 4 * 0.6)
+  }
+  expect(atob(fond(nuit('hiver'), 120, 12, 0)).length).toBe(120 * 12 * 12)
+  expect(atob(fond(nuit('hiver'), 120, 30, 0, 'ciel')).length).toBe(120 * 30 * 12)
 })
 
 test('le jour et la nuit, les fêtes, la météo et les réactions changent le décor', () => {
