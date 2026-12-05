@@ -24,7 +24,6 @@ const PALETTES: Record<CleSaison, Palette> = {
 const FLOU = 0.03 // le « mini-flou » : chaque pixel prend 3 % de la moyenne de ses voisins
 export const SOUS_LA_BARRE = 2 // rangées vides ajoutées sous la ligne d'aide : remontent la barre
 export const MARGE_DROITE = 6 // colonnes prises à droite de la barre : la raccourcissent
-const BARRE = 4 // trait du haut, saisie, trait du bas, ligne d'aide
 const ZONE_SAISIE = 7 + SOUS_LA_BARRE // rangées du bas sans animation : barre, aide, ligne d'état
 const BOIS = [0x6e3b22, 0x5a2f1b] as const
 const POUTRE = 0x3f2113
@@ -130,16 +129,11 @@ function paysage(cle: CleSaison, L: number, H: number): Fixe {
   }
   for (let y = base - 2; y <= base; y++) poser(cx, y, 0x4a2c1a)
 
-  // Sol : congère jusqu'au-dessus de la zone de saisie, puis sol fixe sous la barre et dans sa marge de droite.
-  // Les lignes d'état, la barre et l'aide restent sur fond vide.
+  // Sol : congère qui s'arrête au-dessus de la zone de saisie ; tout ce qui est autour et sous la barre reste vide.
   for (let x = 0; x < L; x++) {
     for (let y = solY(x); y < zone; y++) {
       const fleur = p.fleurs.length > 0 && hash(x * 13 + y * 7) < 0.08
       poser(x, y, y === solY(x) ? p.sol[0]! : fleur ? pick(p.fleurs, x + y) : pick(p.sol, x * 13 + y * 7))
-    }
-    for (let y = H - (SOUS_LA_BARRE + BARRE) * 2; y < H; y++) {
-      const dessous = y >= H - SOUS_LA_BARRE * 2
-      if (dessous || x >= L - MARGE_DROITE) poser(x, y, y === H - SOUS_LA_BARRE * 2 || (!dessous && x === L - MARGE_DROITE) ? p.sol[0]! : pick(p.sol, x * 13 + y * 7))
     }
   }
 

@@ -106,7 +106,7 @@ export const register: Register = on => {
     )
   })
 
-  // Des rangées vides sous la ligne d'aide remontent la barre ; le décor y met du sol.
+  // Des rangées vides sous la ligne d'aide remontent la barre.
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
       return next(e)
