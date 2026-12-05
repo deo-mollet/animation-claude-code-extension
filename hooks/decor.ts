@@ -75,11 +75,11 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
 
     return yi * L + xi
   }
-  const solY = (x: number) => zone - 4 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1) - (x < L * 0.09 ? 3 : 0)
+  const solY = (x: number) => zone - 4 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1)
 
   // Montagne derrière le chalet.
   const sx = Math.round(L * 0.8)
-  const sy = zone - 5 - Math.max(12, Math.round(H * 0.22))
+  const sy = zone - 5 - Math.max(18, Math.round(H * 0.22)) // plus haute que la forêt
   for (let x = Math.round(sx - (zone - sy) * 1.4); x <= sx + (zone - sy) * 1.3; x++) {
     const haut = Math.round(sy + Math.abs(x - sx) / (x < sx ? 1.4 : 1.3))
     for (let y = haut; y < zone; y++) {
@@ -101,8 +101,8 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
   const planter = (sp: Sprite, cx: number, enfoui: number, recolor: Recolor, noter?: (lettre: string, i: number) => void) =>
     tampon(sp, cx - Math.floor(sp.largeur / 2), solY(cx) + enfoui - sp.hauteur, recolor, noter)
 
-  // Forêt au loin : trois tailles de sapins, placés un peu autrement chaque jour.
-  for (let cx = Math.round(L * 0.06); cx < L + 4; cx += 3 + Math.floor(hash(cx + g) * 3)) {
+  // Forêt au loin : trois tailles de sapins, placés un peu autrement chaque jour, aucun coupé par le bord.
+  for (let cx = Math.round(L * 0.06); cx < L - 3; cx += 3 + Math.floor(hash(cx + g) * 3)) {
     const tirage = hash(cx + 9 + g)
     planter(tirage < 0.3 ? PIN_GRAND : tirage < 0.7 ? PIN_MOYEN : PIN_PETIT, cx, 2, r.pin)
   }
@@ -124,9 +124,9 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
     if (halloween) for (const dx of [-3, 3]) planter(CITROUILLE, x0 + 13 + dx * 2, 2, {})
   }
 
-  // Grand sapin à gauche, en partie coupé par le bord.
+  // Grand sapin à gauche, entier, le pied du tronc dans la neige.
   const guirlande: number[] = []
-  planter(SAPIN, Math.round(L * 0.025) + 1, 3, r.sapin, (lettre, i) => 'lnd'.includes(lettre) && hash(i) < 0.12 && guirlande.push(i))
+  planter(SAPIN, Math.floor(SAPIN.largeur / 2) + 1, 4, r.sapin, (lettre, i) => 'lnd'.includes(lettre) && hash(i) < 0.12 && guirlande.push(i))
 
   // Sol : congère qui s'arrête au-dessus de la zone de saisie ; tout ce qui est autour et sous la barre reste vide.
   for (let x = 0; x < L; x++) {
@@ -172,12 +172,31 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   const p = PALETTES[cle]
   const g = a.graine
   const px = fixeDuPaysage.px.slice()
-  const ciel: Pinceau = (x, y, c) => doux(px, L, H, x, y, encre(a, c), true)
+
+  // Le ciel de la bande prend la couleur de l'heure : bleu le jour, orangé près de l'horizon à l'aube et au
+  // crépuscule, transparent la nuit. Il se fond dans le fond du terminal vers le haut : pas d'arête nette.
+  // Peint en premier : soleil, nuages, fumée et particules se posent dessus et se fondent dans sa couleur.
+  const masque = new Uint8Array(L * H)
+  if (bande && a.jour > 0.05) {
+    const [hautDuCiel, horizon] = a.jour < 0.9 ? [0x5a6aa8, 0xf0a070] : [0x4f86c6, 0xa9cdeb]
+    for (let y = 0; y < zone; y++) {
+      const voile = melange(CIEL, melange(hautDuCiel, horizon, y / zone), a.jour * Math.min(1, y / (zone * 0.4)))
+      for (let x = 0; x < L; x++) {
+        if (px[y * L + x] !== VIDE) continue
+        px[y * L + x] = voile
+        masque[y * L + x] = 1
+      }
+    }
+  }
+  const ciel: Pinceau = (x, y, c) => doux(px, L, H, x, y, encre(a, c), masque)
   const fixe: Pinceau = (x, y, c) => {
     const xi = Math.round(x)
     const yi = Math.round(y)
     const i = yi * L + xi
-    if (xi >= 0 && xi < L && yi >= 0 && yi < zone && px[i] === VIDE) px[i] = encre(a, c)
+    if (xi >= 0 && xi < L && yi >= 0 && yi < zone && (px[i] === VIDE || masque[i])) {
+      px[i] = encre(a, c)
+      masque[i] = 0
+    }
   }
   const nuit = 1 - a.jour
 
@@ -191,6 +210,8 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
     if (bande) GRANDS_ASTRES.forEach(([fx, fy], i) => {
       const x = Math.min(L - 3, Math.max(2, Math.round(fx * L)))
       const y = Math.max(2, Math.round(fy * H))
+      // Seulement là où il a toute sa place : jamais à moitié caché par le sapin ou la cheminée.
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if ((px[(y + dy) * L + x + dx] !== VIDE && !masque[(y + dy) * L + x + dx]) || y + dy >= zone) return
       const grand = Math.sin(t * 0.1 + i * 1.7) > -0.4
       for (let d = -2; d <= 2; d++) {
         fixe(x + d, y, p.astres[0])
@@ -243,7 +264,7 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   // réfléchit, couchée par la rafale quand une commande échoue.
   if (cheminee) {
     const [cx, cy] = cheminee
-    const haut = Math.round(H * (pense ? 0.3 : 0.22))
+    const haut = Math.min(Math.round(H * (pense ? 0.3 : 0.22)), cy) // s'efface avant le haut de l'image
     const vitesse = pense ? 1.2 : 0.5
     const couche = rafale(a) * 0.6 + a.vent * 0.004
     for (let k = 0; k < haut; k += 0.5) {

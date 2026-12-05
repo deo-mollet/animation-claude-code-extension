@@ -48,7 +48,8 @@ export function melange(a: number, b: number, w: number): number {
 }
 
 // Pose un point à une position fractionnaire, réparti sur les quatre pixels voisins : mouvement fluide, sans sauts.
-export function doux(px: number[], L: number, H: number, x: number, y: number, c: number, surCiel = false) {
+// `surCiel` : seulement sur le ciel (vide, ou peint là où `surCiel` est un masque), fondu dans sa couleur.
+export function doux(px: number[], L: number, H: number, x: number, y: number, c: number, surCiel: boolean | Uint8Array = false) {
   const x0 = Math.floor(x)
   const y0 = Math.floor(y)
   const fx = x - x0
@@ -60,7 +61,7 @@ export function doux(px: number[], L: number, H: number, x: number, y: number, c
       if (xi < 0 || xi >= L || yi < 0 || yi >= H || w < 0.08) continue
       const i = yi * L + xi
       const dessous = px[i]!
-      if (surCiel && dessous !== VIDE) continue
+      if (surCiel && dessous !== VIDE && !(surCiel instanceof Uint8Array && surCiel[i])) continue
       px[i] = melange(dessous === VIDE ? CIEL : dessous, c, Math.sqrt(w))
     }
   }

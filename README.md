@@ -15,7 +15,7 @@ A Claude Code mod that turns your terminal into a living pixel-art landscape: it
 ## What it does
 
 - **Exact seasons.** Equinoxes and solstices are computed to the minute (Meeus algorithm). Northern or southern hemisphere.
-- **Day and night.** The sun moves across the sky from sunrise to sunset, and the dawn and dusk light is orange. At night you get the moon, twinkling stars and lit cabin windows.
+- **Day and night.** The sun moves across the sky from sunrise to sunset. The landscape's sky turns blue by day and orange near the horizon at dawn and dusk. At night you get the moon, twinkling stars and lit cabin windows.
 - **Claude's activity:**
   - While Claude thinks, the chimney smokes harder and the windows flicker.
   - While a tool runs, a lumberjack chops wood.
@@ -30,7 +30,7 @@ A Claude Code mod that turns your terminal into a living pixel-art landscape: it
   - Setting `animations` to off gives a still image.
   - The mod follows Claude Code's light or dark theme.
 
-In full-screen mode (`/tui`), the landscape has its own 12-row band just below the prompt, so text never runs over it. Behind the conversation there are only a few still, twinkling stars: nothing moves behind the text and there are no dark boxes around letters. On the normal screen, a smaller animated scene sits at the top, above the logo.
+In full-screen mode (`/tui`), the landscape has its own 15-row band just below the prompt, so text never runs over it. Behind the conversation there are only a few still, twinkling stars: nothing moves behind the text and there are no dark boxes around letters. On the normal screen, a smaller animated scene sits at the top, above the logo.
 
 ## The `/saison` command
 

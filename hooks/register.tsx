@@ -12,7 +12,7 @@ const NOM = 'animation-claude-code-extension'
 // De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
 const RACCOURCIS = '↑ Rappel · ⇧⇥ Plan · ⚙ /config'
 const RANGEES = 8 // 16 pixels de haut
-const BANDE = 12 // le paysage sous la barre de saisie, en plein écran
+const BANDE = 15 // le paysage sous la barre de saisie, en plein écran : assez haut pour que rien ne soit coupé
 const IMAGE_MS = 33 // 30 images par seconde
 const METEO_MS = 30 * 60_000
 
