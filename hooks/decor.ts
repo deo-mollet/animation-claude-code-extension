@@ -23,7 +23,6 @@ const PALETTES: Record<CleSaison, Palette> = {
 
 const FLOU = 0.03 // le « mini-flou » : chaque pixel prend 3 % de la moyenne de ses voisins
 export const SOUS_LA_BARRE = 2 // rangées vides ajoutées sous la ligne d'aide : remontent la barre
-export const MARGE_DROITE = 6 // colonnes prises à droite de la barre : la raccourcissent
 const ZONE_SAISIE = 7 + SOUS_LA_BARRE // rangées du bas sans animation : barre, aide, ligne d'état
 const BOIS = [0x6e3b22, 0x5a2f1b] as const
 const POUTRE = 0x3f2113

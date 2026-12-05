@@ -1,6 +1,6 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import { fond, MARGE_DROITE, SOUS_LA_BARRE } from './decor'
+import { fond, SOUS_LA_BARRE } from './decor'
 import { image } from './scene'
 import { saisonDu } from './saison'
 
@@ -80,27 +80,25 @@ export const register: Register = on => {
     return <Box paddingX={3}>{await next(e)}</Box>
   })
 
-  // La barre de saisie comme sur la scène de référence : bout droit arrondi avec les raccourcis, puis une marge.
-  // Posée à droite de la saisie, la case lui prend ses colonnes : la barre est plus courte. Même en toute saison.
+  // La barre de saisie, plus courte : la case posée à sa droite lui prend ses colonnes. Le coin arrondi flotte
+  // d'une colonne vers la gauche pour rejoindre ses traits, et les raccourcis suivent, hors de la barre.
+  // Claude Code ne laisse flotter qu'à `floatColumns` du bord droit : c'est ce qui fixe la longueur gagnée.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
-    const largeur = RACCOURCIS.length + 3 + MARGE_DROITE
-    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension' || e.props.maxColumns < largeur || e.props.floatColumns < largeur + 1) {
+    const largeur = e.props.floatColumns - 1
+    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension' || largeur < RACCOURCIS.length + 4 || e.props.maxColumns < largeur) {
       return next(e)
     }
     const { Box, Text } = $.ui.resolve(e)
-    const trait = '─'.repeat(RACCOURCIS.length + 3) // + la colonne vide entre la saisie et la case
 
-    // La case tient les rangées de la barre, de l'aide et du dessous ; le dessin flotte d'une colonne
-    // vers la gauche pour rejoindre les traits de la saisie sans trou.
     return (
       <Box width={largeur} height={4 + SOUS_LA_BARRE}>
-        <Box position="absolute" left={-1} bottom={1 + SOUS_LA_BARRE} width={RACCOURCIS.length + 4} flexDirection="column">
-          <Text color="promptBorder">{trait}╮</Text>
+        <Box position="absolute" left={-1} bottom={1 + SOUS_LA_BARRE} width={RACCOURCIS.length + 5} flexDirection="column">
+          <Text color="promptBorder">─╮</Text>
           <Text>
-            <Text color="#c8cde8">  {RACCOURCIS} </Text>
-            <Text color="promptBorder">│</Text>
+            <Text color="promptBorder"> │</Text>
+            <Text color="#c8cde8">  {RACCOURCIS}</Text>
           </Text>
-          <Text color="promptBorder">{trait}╯</Text>
+          <Text color="promptBorder">─╯</Text>
         </Box>
       </Box>
     )
