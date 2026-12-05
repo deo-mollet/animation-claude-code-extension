@@ -1,32 +1,85 @@
 # Animation Claude Code Extension
 
-Un mod qui habille le terminal aux couleurs de la saison en cours. La saison se calcule toute seule
-à partir de la date (dates astronomiques, hémisphère nord) :
+A Claude Code mod that turns your terminal into a living pixel-art landscape: it follows the **season**, the **time of day**, the **real weather** (optional), the **holidays**, and **what Claude is doing** right now.
 
-| Saison | Période | Couleurs |
+| Winter (Christmas lights) | Spring (dawn) |
+| --- | --- |
+| ![Winter](docs/hiver.gif) | ![Spring](docs/printemps.gif) |
+| **Summer (fireflies at night)** | **Autumn (daytime)** |
+| ![Summer](docs/ete.gif) | ![Autumn](docs/automne.gif) |
+| **Claude reacts: a lumberjack works while a command runs, a shooting star when the answer is done** | **Real weather: a storm with wind and rain** |
+| ![Reactions](docs/reactions.gif) | ![Storm](docs/pluie.gif) |
+
+*These previews come from the mod's own renderer, outside the terminal. In the terminal, the sky is your terminal's background color.*
+
+## What it does
+
+- **Exact seasons.** Equinoxes and solstices are computed to the minute (Meeus algorithm). Northern or southern hemisphere.
+- **Day and night.** The sun moves across the sky from sunrise to sunset, and the dawn and dusk light is orange. At night you get the moon, twinkling stars and lit cabin windows.
+- **Claude's activity:**
+  - While Claude thinks, the chimney smokes harder and the windows flicker.
+  - While a tool runs, a lumberjack chops wood.
+  - When a command fails, a gust of wind blows.
+  - When the answer is done, a shooting star crosses the sky.
+- **Holidays.** Lights on the big fir in December, pumpkins in late October, fireworks on New Year's Eve, and on the day a season changes, a mix of the old season's particles and the new one's.
+- **A little different every day.** The forest and the stars are seeded by the date.
+- **Real weather (opt-in).** Rain, snow, storms with lightning, clouds and wind, from [Open-Meteo](https://open-meteo.com) (free, no key). Only the city name you set and rounded coordinates are sent.
+- **Battery-friendly.** The animation runs at about 12 fps while Claude works. After a minute with no activity it drops to about 2 fps.
+- **Accessible:**
+  - `NO_COLOR` turns the scenery off.
+  - Setting `animations` to off gives a still image.
+  - The mod follows Claude Code's light or dark theme.
+
+The full-screen scenery shows in `/tui` mode. On the normal screen, a smaller animated scene sits at the top, above the logo.
+
+## The `/saison` command
+
+```
+/saison                                         show the theme's state
+/saison printemps | ete | automne | hiver       preview a season
+/saison jour | nuit | aube | crepuscule         force the time of day
+/saison clair | nuages | pluie | neige | orage   simulate the weather
+/saison noel | halloween | nouvel-an | changement   simulate a holiday
+/saison reflexion | outil | erreur | fini       replay a reaction
+/saison auto                                    back to automatic
+```
+
+## Settings (`/config`)
+
+| Setting | Values | Default |
 | --- | --- | --- |
-| ✿ Printemps | 20 mars → 20 juin | rose, menthe, bleu ciel |
-| ☀ Été | 21 juin → 21 sept. | jaune soleil, orange, corail |
-| ❦ Automne | 22 sept. → 20 déc. | rouille, citrouille, ocre |
-| ❄ Hiver | 21 déc. → 19 mars | glace, bleu givre, blanc |
+| `hemisphere` | `nord`, `sud` | `nord` |
+| `animations` | on / off (still image) | on |
+| `fond` | `auto`, `sombre`, `clair` | `auto` (follows Claude Code's theme) |
+| `meteo` | on / off | off |
+| `ville` | a city name, e.g. `Montréal` | empty |
 
-Les sapins, le chalet et le rocher sont des sprites dessinés pixel par pixel (format « sprite text », dans `hooks/sprites.ts`) ; chaque saison ne change que leurs couleurs.
-
-Ce qui change :
-
-- **Décor plein écran** (mode `/tui`) : un paysage de saison derrière toute l'interface, avec montagne, sapins, chalet aux fenêtres allumées et fumée qui monte, plus la neige, les feuilles ou les pétales qui tombent sur toute la fenêtre. Le paysage s'arrête juste au-dessus de la barre de saisie, qui reste vide et immobile ; il est très légèrement flouté et les particules glissent en douceur dans le ciel. Il ne s'affiche que dans les zones vides : jamais par-dessus le texte.
-- **Réponses lisibles** : chaque réponse est posée sur un panneau bleu nuit uni (le décor ne passe plus entre les lignes), avec des marges et des lignes de 100 caractères au plus.
-- **Scène animée en pixel art**, tout en haut de l'écran : des arbres de saison et ce qui tombe autour (feuilles d'automne, flocons, pétales, lucioles d'été sous le soleil). Elle reste dans l'en-tête et ne touche pas à la zone de saisie.
-- **Accueil** : le nombre de jours restants dans la saison sous le logo.
-- **Barre de saisie universelle** (mode plein écran) : plus courte, fermée par un coin arrondi, avec les raccourcis `↑ Re-ask · ⇧⇥ Plan · ⚙ /config` juste à sa droite. Elle est remontée de 2 lignes (`SOUS_LA_BARRE` dans `hooks/decor.ts`), la même toute l'année, sans rien qui bouge autour.
-
-Rien à configurer : le thème change de lui-même le jour où la saison change.
-
-## Installation
+## Install
 
 ```
 /plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension
 ```
 
-Répondez `y` pour ajouter le marketplace, puis choisissez une portée.
+Answer `y` to add the marketplace, then pick a scope.
 
+## Development
+
+```
+claude plugin validate .
+claude plugin test .
+```
+
+The sprites (fir, cabin, rock, lumberjack, pumpkin) are drawn pixel by pixel as "sprite text" in `hooks/sprites.ts`.
+
+---
+
+## En français
+
+Un mod qui habille le terminal d'un paysage en pixel art. Il suit la saison, l'heure, la météo réelle (en option), les fêtes et ce que fait Claude :
+
+- Pendant que Claude réfléchit, la fumée de la cheminée s'épaissit.
+- Pendant qu'une commande tourne, un bûcheron fend du bois.
+- Quand une commande échoue, une rafale de vent passe.
+- Quand la réponse est finie, une étoile filante traverse le ciel.
+
+Tape `/saison` pour voir l'état du thème et prévisualiser une saison, un moment, une météo ou une fête. Les réglages (hémisphère, animations, fond clair ou sombre, météo et ville) sont dans `/config`.

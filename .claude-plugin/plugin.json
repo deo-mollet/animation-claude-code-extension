@@ -1,1 +1,12 @@
-{ "name": "animation-claude-code-extension", "version": "0.1.0", "description": "Le terminal prend les couleurs de la saison en cours (hiver, printemps, été, automne)" }
+{
+  "name": "animation-claude-code-extension",
+  "version": "0.2.0",
+  "description": "Le terminal prend les couleurs de la saison en cours, de l'heure, de la météo et de ce que fait Claude",
+  "userConfig": {
+    "hemisphere": { "type": "string", "title": "Hémisphère", "description": "nord ou sud : inverse les saisons", "default": "nord", "options": ["nord", "sud"] },
+    "animations": { "type": "boolean", "title": "Animations", "description": "Désactivé : une image fixe (mouvement réduit, batterie)", "default": true },
+    "fond": { "type": "string", "title": "Fond du terminal", "description": "auto suit le thème de Claude Code (clair ou sombre)", "default": "auto", "options": ["auto", "sombre", "clair"] },
+    "meteo": { "type": "boolean", "title": "Météo réelle", "description": "Neige ou pluie quand il en tombe dehors (Open-Meteo, gratuit). Envoie le nom de la ville à open-meteo.com", "default": false },
+    "ville": { "type": "string", "title": "Ville pour la météo", "description": "Par exemple : Montréal", "default": "" }
+  }
+}

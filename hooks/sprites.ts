@@ -150,3 +150,47 @@ hffffffFF
 hfffffffF
 ....F....
 ....F....`)
+
+// Le bûcheron qui fend du bois devant le chalet pendant que Claude lance une commande : hache levée, hache baissée.
+const HABITS = `r = #c0392b  tuque et chemise à carreaux
+R = #8e2a20  carreaux
+p = #f1c27d  visage
+b = #2c3e66  pantalon
+k = #2a1a14  bottes
+h = #8b5a2b  manche de la hache
+g = #b8c0d0  fer de la hache
+l = #7a4a2a  bûche
+L = #c8a070  bout de la bûche
+---
+`
+export const BUCHERON = [
+  lire(`${HABITS}.gg.....
+.gh.....
+..h.rr..
+...hpp..
+...rrrr.
+....rRr.
+LllLbbb.
+LllLb.b.
+....k.k.`),
+  lire(`${HABITS}........
+........
+....rr..
+....pp..
+..hrrrr.
+.ghhrRr.
+LgLLbbb.
+LllLb.b.
+....k.k.`),
+] as const
+
+export const CITROUILLE = lire(`s = #4a7a2a  queue
+o = #f08c00  citrouille
+O = #c85a00  côtes
+y = #ffe066  bougie à l'intérieur
+---
+..s..
+.oOo.
+oyOyo
+oOyOo
+.oOo.`)

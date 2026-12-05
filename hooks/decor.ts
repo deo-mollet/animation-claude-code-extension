@@ -1,7 +1,8 @@
 // Décor plein écran, même composition pour chaque saison : grand sapin à gauche, forêt au loin,
 // montagne et chalet fumant à droite, flocons ou étoiles dans le ciel, zone de saisie dégagée en bas.
-import { CIEL, cellules, doux, hash, melange, pick, STYLES, VIDE, type CleSaison } from './scene'
-import { CHALET, PIN_GRAND, PIN_MOYEN, PIN_PETIT, ROCHER, SAPIN, type Sprite } from './sprites'
+import type { Ambiance } from './ambiance'
+import { CIEL, cellules, doux, encre, etoileFilante, hash, melange, pick, rafale, soleilEtLune, tombe, VIDE, type CleSaison, type Pinceau } from './scene'
+import { BUCHERON, CHALET, CITROUILLE, PIN_GRAND, PIN_MOYEN, PIN_PETIT, ROCHER, SAPIN, type Sprite } from './sprites'
 
 type Palette = {
   sol: readonly number[] // neige, feuilles ou herbe
@@ -50,16 +51,29 @@ const FUMEE = [0xc3c8da, 0x8d93ad, 0x5d6487] as const // du bas vers le haut
 const GRANDS_ASTRES = [[0.015, 0.03], [0.83, 0.04], [0.975, 0.045], [0.975, 0.34]] as const
 const PETITS_ASTRES = [[0.014, 0.16], [0.014, 0.54], [0.93, 0.43], [0.9, 0.06], [0.6, 0.12], [0.3, 0.08]] as const
 
-type Fixe = { px: number[]; cheminee: [number, number] | null; zone: number }
+const FENETRE_ETEINTE = 0x3a2a24
+const LUMIERES = [0xff4d4d, 0xffd43b, 0x4dabf7, 0x69db7c, 0xf783ac] as const // guirlande de Noël
+const FEUX = [0xff6b6b, 0xffd43b, 0x74c0fc, 0xb197fc, 0x8ce99a] as const // feux d'artifice du Nouvel An
 
-function paysage(cle: CleSaison, L: number, H: number): Fixe {
+type Fixe = {
+  px: number[]
+  cheminee: [number, number] | null
+  zone: number
+  fenetres: number[] // pixels des fenêtres du chalet : allumées la nuit, éteintes le jour
+  guirlande: number[] // pixels du grand sapin où pendent les lumières de Noël
+  bucheron: [number, number] | null // coin haut gauche du bûcheron, à gauche du chalet
+}
+
+function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boolean): Fixe {
   const p = PALETTES[cle]
   const px: number[] = new Array(L * H).fill(VIDE)
   const poser = (x: number, y: number, c: number) => {
     const xi = Math.round(x)
     const yi = Math.round(y)
+    if (xi < 0 || xi >= L || yi < 0 || yi >= H) return -1
+    px[yi * L + xi] = c
 
-    if (xi >= 0 && xi < L && yi >= 0 && yi < H) px[yi * L + xi] = c
+    return yi * L + xi
   }
   const zone = H - ZONE_SAISIE * 2
   const solY = (x: number) => zone - 5 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1) - (x < L * 0.09 ? 3 : 0)
@@ -76,17 +90,21 @@ function paysage(cle: CleSaison, L: number, H: number): Fixe {
   }
 
   const r = SPRITES_SAISON[cle]
-  const tampon = (sp: Sprite, x0: number, y0: number, recolor: Recolor) =>
+  const tampon = (sp: Sprite, x0: number, y0: number, recolor: Recolor, noter?: (lettre: string, i: number) => void) =>
     sp.grille.forEach((ligne, y) => {
-      for (let x = 0; x < ligne.length; x++) if (ligne[x] !== '.') poser(x0 + x, y0 + y, recolor[ligne[x]!] ?? sp.palette[ligne[x]!]!)
+      for (let x = 0; x < ligne.length; x++) {
+        if (ligne[x] === '.') continue
+        const i = poser(x0 + x, y0 + y, recolor[ligne[x]!] ?? sp.palette[ligne[x]!]!)
+        if (i >= 0) noter?.(ligne[x]!, i)
+      }
     })
   // Chaque sprite est posé le pied enfoui d'une ou deux rangées : le sol, dessiné après, le recouvre.
-  const planter = (sp: Sprite, cx: number, enfoui: number, recolor: Recolor) =>
-    tampon(sp, cx - Math.floor(sp.largeur / 2), solY(cx) + enfoui - sp.hauteur, recolor)
+  const planter = (sp: Sprite, cx: number, enfoui: number, recolor: Recolor, noter?: (lettre: string, i: number) => void) =>
+    tampon(sp, cx - Math.floor(sp.largeur / 2), solY(cx) + enfoui - sp.hauteur, recolor, noter)
 
-  // Forêt au loin : trois tailles de sapins.
-  for (let cx = Math.round(L * 0.06); cx < L + 4; cx += 3 + Math.floor(hash(cx) * 3)) {
-    const tirage = hash(cx + 9)
+  // Forêt au loin : trois tailles de sapins, placés un peu autrement chaque jour.
+  for (let cx = Math.round(L * 0.06); cx < L + 4; cx += 3 + Math.floor(hash(cx + g) * 3)) {
+    const tirage = hash(cx + 9 + g)
     planter(tirage < 0.3 ? PIN_GRAND : tirage < 0.7 ? PIN_MOYEN : PIN_PETIT, cx, 2, r.pin)
   }
 
@@ -95,15 +113,21 @@ function paysage(cle: CleSaison, L: number, H: number): Fixe {
 
   // Chalet ; la fumée part du haut de sa cheminée (colonne 4 du sprite).
   let cheminee: [number, number] | null = null
+  let bucheron: [number, number] | null = null
+  const fenetres: number[] = []
   if (L >= 70) {
     const x0 = Math.min(Math.round(L * 0.84), L - CHALET.largeur - 1)
     const y0 = solY(x0 + 13) + 2 - CHALET.hauteur
-    tampon(CHALET, x0, y0, r.chalet)
+    tampon(CHALET, x0, y0, r.chalet, (lettre, i) => (lettre === 'y' || lettre === 'Y') && fenetres.push(i))
     cheminee = [x0 + 4, y0 - 1]
+    const bx = Math.round(L * 0.775) - 14 // à gauche du rocher
+    bucheron = [bx, solY(bx + 4) + 1 - BUCHERON[0].hauteur]
+    if (halloween) for (const dx of [-3, 3]) planter(CITROUILLE, x0 + 13 + dx * 2, 2, {})
   }
 
   // Grand sapin à gauche, en partie coupé par le bord.
-  planter(SAPIN, Math.round(L * 0.025) + 1, 3, r.sapin)
+  const guirlande: number[] = []
+  planter(SAPIN, Math.round(L * 0.025) + 1, 3, r.sapin, (lettre, i) => 'lnd'.includes(lettre) && hash(i) < 0.12 && guirlande.push(i))
 
   // Sol : congère qui s'arrête au-dessus de la zone de saisie ; tout ce qui est autour et sous la barre reste vide.
   for (let x = 0; x < L; x++) {
@@ -113,7 +137,7 @@ function paysage(cle: CleSaison, L: number, H: number): Fixe {
     }
   }
 
-  return { px: flou(px, L, H), cheminee, zone }
+  return { px: flou(px, L, H), cheminee, zone, fenetres, guirlande, bucheron }
 }
 
 function flou(px: readonly number[], L: number, H: number): number[] {
@@ -135,78 +159,148 @@ function flou(px: readonly number[], L: number, H: number): number[] {
 
 let cache: (Fixe & { id: string }) | undefined
 
-export function decor(cle: CleSaison, L: number, H: number, t: number): number[] {
-  const id = `${cle}:${L}:${H}`
-  if (cache?.id !== id) cache = { id, ...paysage(cle, L, H) }
+export function decor(a: Ambiance, L: number, H: number, t: number): number[] {
+  const cle = a.cle
+  const halloween = a.evenement === 'halloween'
+  const id = `${cle}:${L}:${H}:${a.graine}:${halloween}:${CIEL}`
+  if (cache?.id !== id) cache = { id, ...paysage(cle, L, H, a.graine, halloween) }
   const { zone, cheminee } = cache
   const p = PALETTES[cle]
-  const s = STYLES[cle]
+  const g = a.graine
   const px = cache.px.slice()
-  const ciel = (x: number, y: number, c: number) => doux(px, L, H, x, y, c, true)
-  const fixe = (x: number, y: number, c: number) => {
-    const i = y * L + x
-    if (x >= 0 && x < L && y >= 0 && y < zone && px[i] === VIDE) px[i] = c
+  const ciel: Pinceau = (x, y, c) => doux(px, L, H, x, y, encre(a, c), true)
+  const fixe: Pinceau = (x, y, c) => {
+    const xi = Math.round(x)
+    const yi = Math.round(y)
+    const i = yi * L + xi
+    if (xi >= 0 && xi < L && yi >= 0 && yi < zone && px[i] === VIDE) px[i] = encre(a, c)
   }
+  const nuit = 1 - a.jour
 
-  // Petites étoiles qui scintillent.
-  for (let k = 0; k < (L * H) / 650; k++) {
+  // Petites étoiles qui scintillent, de moins en moins nombreuses vers le jour.
+  for (let k = 0; k < ((L * H) / 650) * Math.max(0, nuit * 2 - 1); k++) {
     const brille = Math.sin(t * 0.08 + hash(k + 700) * 6.28) > 0.2
-    fixe(Math.floor(hash(k + 800) * L), Math.floor(hash(k + 900) * zone * 0.8), brille ? p.astres[0] : p.astres[1])
+    fixe(Math.floor(hash(k + 800 + g) * L), Math.floor(hash(k + 900 + g) * zone * 0.8), brille ? p.astres[0] : p.astres[1])
   }
-  // Grands flocons (ou étoiles) en étoile à 8 branches, qui pulsent doucement.
-  GRANDS_ASTRES.forEach(([fx, fy], i) => {
-    const x = Math.min(L - 3, Math.max(2, Math.round(fx * L)))
-    const y = Math.max(2, Math.round(fy * H))
-    const grand = Math.sin(t * 0.1 + i * 1.7) > -0.4
-    for (let d = -2; d <= 2; d++) {
-      fixe(x + d, y, p.astres[0])
-      fixe(x, y + d, p.astres[0])
-      if (grand && d !== 0) {
-        fixe(x + d, y + d, p.astres[Math.abs(d) === 2 ? 1 : 0])
-        fixe(x + d, y - d, p.astres[Math.abs(d) === 2 ? 1 : 0])
+  // Grands flocons (ou étoiles) en étoile à 8 branches, qui pulsent doucement : la nuit seulement.
+  if (a.jour < 0.3) {
+    GRANDS_ASTRES.forEach(([fx, fy], i) => {
+      const x = Math.min(L - 3, Math.max(2, Math.round(fx * L)))
+      const y = Math.max(2, Math.round(fy * H))
+      const grand = Math.sin(t * 0.1 + i * 1.7) > -0.4
+      for (let d = -2; d <= 2; d++) {
+        fixe(x + d, y, p.astres[0])
+        fixe(x, y + d, p.astres[0])
+        if (grand && d !== 0) {
+          fixe(x + d, y + d, p.astres[Math.abs(d) === 2 ? 1 : 0])
+          fixe(x + d, y - d, p.astres[Math.abs(d) === 2 ? 1 : 0])
+        }
       }
-    }
-  })
-  PETITS_ASTRES.forEach(([fx, fy], i) => {
-    const x = Math.min(L - 2, Math.max(1, Math.round(fx * L)))
-    const y = Math.max(1, Math.round(fy * H))
-    const c = Math.sin(t * 0.13 + i * 2.3) > 0 ? p.astres[1] : p.astres[0]
-    for (let d = -1; d <= 1; d++) {
-      fixe(x + d, y, c)
-      fixe(x, y + d, c)
-    }
-  })
+    })
+    PETITS_ASTRES.forEach(([fx, fy], i) => {
+      const x = Math.min(L - 2, Math.max(1, Math.round(fx * L)))
+      const y = Math.max(1, Math.round(fy * H))
+      const c = Math.sin(t * 0.13 + i * 2.3) > 0 ? p.astres[1] : p.astres[0]
+      for (let d = -1; d <= 1; d++) {
+        fixe(x + d, y, c)
+        fixe(x, y + d, c)
+      }
+    })
+  }
 
-  // Colonne de fumée qui ondule, en forme de S, et s'efface en montant.
+  soleilEtLune(a, L, Math.round(H * 0.08), Math.round(zone * 0.75), fixe)
+  nuages(a, L, zone, t, fixe)
+
+  // Fenêtres : allumées la nuit ; elles vacillent pendant que Claude réfléchit.
+  const pense = a.activite === 'reflexion' || a.activite === 'outil'
+  for (const i of cache.fenetres) {
+    if (pense) px[i] = Math.sin(t * 0.9) > 0 ? melange(px[i]!, 0xfff1c0, 0.5) : px[i]!
+    else if (a.jour > 0.6) px[i] = FENETRE_ETEINTE
+  }
+
+  // Guirlande de Noël qui clignote sur le grand sapin.
+  if (a.evenement === 'noel') cache.guirlande.forEach((i, k) => (px[i] = pick(LUMIERES, k + Math.floor(t * 0.15))))
+
+  // Le bûcheron fend du bois tant qu'une commande tourne.
+  if (cache.bucheron && a.activite === 'outil') {
+    const sp = BUCHERON[Math.floor(t * 0.4) % 2]!
+    const [x0, y0] = cache.bucheron
+    sp.grille.forEach((ligne, y) => {
+      for (let x = 0; x < ligne.length; x++) {
+        const i = (y0 + y) * L + x0 + x
+        if (ligne[x] !== '.' && x0 + x >= 0 && y0 + y >= 0 && y0 + y < zone) px[i] = sp.palette[ligne[x]!]!
+      }
+    })
+  }
+
+  // Colonne de fumée qui ondule, en forme de S, et s'efface en montant ; plus épaisse et plus vive quand Claude
+  // réfléchit, couchée par la rafale quand une commande échoue.
   if (cheminee) {
     const [cx, cy] = cheminee
-    const haut = Math.round(H * 0.22)
-    for (let a = 0; a < haut; a += 0.5) {
-      const r = a / haut
-      const x = cx + Math.sin(a * 0.28 - t * 0.5) * (1.2 + a * 0.12) + a * 0.1
+    const haut = Math.round(H * (pense ? 0.3 : 0.22))
+    const vitesse = pense ? 1.2 : 0.5
+    const couche = rafale(a) * 0.6 + a.vent * 0.004
+    for (let k = 0; k < haut; k += 0.5) {
+      const r = k / haut
+      const x = cx + Math.sin(k * 0.28 - t * vitesse) * (1.2 + k * 0.12) + k * (0.1 + couche)
       const c = r < 0.4 ? FUMEE[0] : r < 0.75 ? FUMEE[1] : melange(FUMEE[2], CIEL, (r - 0.75) * 2)
-      const epaisseur = r < 0.5 ? 3 : r < 0.85 ? 2 : 1
-      for (let e = 0; e < epaisseur; e++) ciel(x + e - 1, cy - a, c)
+      const epaisseur = (r < 0.5 ? 3 : r < 0.85 ? 2 : 1) + (pense ? 1 : 0)
+      for (let e = 0; e < epaisseur; e++) ciel(x + e - 1, cy - k, c)
     }
   }
 
+  if (a.evenement === 'nouvel-an') feuxDArtifice(L, zone, t, ciel)
+  if (a.temps === 'orage') eclair(L, zone, t, fixe)
+
   // Ce qui tombe (ou flotte) : seulement dans le ciel, jamais sur le sol ni autour de la zone de saisie.
-  for (let k = 0; k < (L * H) / 600; k++) {
-    const x0 = hash(k + 100) * L
-    const phase = hash(k + 200) * 6.28
-    const couleur = pick(s.particules, k + 300)
-    if (s.lucioles) {
-      if (Math.sin(t * 0.15 + phase) < 0.4) continue
-      ciel(x0 + Math.sin(t * 0.05 + phase) * 3, zone * 0.35 + hash(k + 400) * zone * 0.55, couleur)
-      continue
-    }
-    const course = zone + 4
-    const y = ((t * s.chute * (0.7 + hash(k + 500) * 0.6) + hash(k + 600) * course) % course) - 2
-    if (y < zone - 1) ciel((((x0 + t * s.derive + Math.sin(t * 0.12 + phase) * 1.5) % L) + L) % L, y, couleur)
-  }
+  tombe(a, L, zone, t, (L * H) / 600, ciel, [zone * 0.35, zone * 0.55])
+  etoileFilante(a, L, zone, ciel)
 
   return px
 }
 
-export const fond = (cle: CleSaison, colonnes: number, rangees: number, t: number) =>
-  cellules(decor(cle, colonnes, rangees * 2, t), colonnes, rangees)
+// Nuages qui dérivent : deux le jour par beau temps, plus nombreux et plus gris s'il pleut.
+function nuages(a: Ambiance, L: number, zone: number, t: number, poser: Pinceau) {
+  const gris = a.temps === 'pluie' || a.temps === 'orage'
+  const n = a.temps === 'nuages' ? 5 : gris || a.temps === 'neige' ? 6 : a.jour > 0.5 ? 2 : 0
+  const nuit = 1 - a.jour
+  const [clair, ombre] = (gris ? [0x9aa3bd, 0x737b96] : [0xf4f6ff, 0xc9d1ea]).map(c => melange(c, 0x2b3459, nuit * 0.6))
+  for (let i = 0; i < n; i++) {
+    const w = 12 + Math.round(hash(i + a.graine) * 14)
+    const cx = ((hash(i + 31) * L + t * (0.04 + hash(i + 7) * 0.04)) % (L + w)) - w / 2
+    const cy = Math.round(zone * (0.08 + hash(i + 57 + a.graine) * 0.3))
+    for (let x = -w / 2; x <= w / 2; x++) {
+      const k = 2 * x / w
+      const h = Math.round(4.5 * Math.sqrt(1 - k * k) + Math.sin(x * 0.7 + i) * 1.2)
+      for (let y = 0; y <= h; y++) poser(cx + x, cy - y, y === 0 ? ombre! : clair!)
+    }
+  }
+}
+
+// Trois bouquets qui éclatent à tour de rôle, chacun à un endroit nouveau.
+function feuxDArtifice(L: number, zone: number, t: number, poser: Pinceau) {
+  for (let f = 0; f < 3; f++) {
+    const n = Math.floor((t + f * 15) / 45)
+    const phase = ((t + f * 15) % 45) / 27 // 0 → 1 pendant l'éclat, puis rien
+    if (phase > 1) continue
+    const cx = L * (0.15 + hash(n * 7 + f) * 0.7)
+    const cy = zone * (0.12 + hash(n * 11 + f) * 0.3)
+    const r = phase * (6 + hash(n + f) * 5)
+    const c = melange(pick(FEUX, n * 3 + f), CIEL, phase * 0.7)
+    for (let k = 0; k < 14; k++) poser(cx + Math.cos((k / 14) * 6.28) * r, cy + Math.sin((k / 14) * 6.28) * r, c)
+  }
+}
+
+// Un éclair en zigzag, de temps en temps, pendant l'orage.
+function eclair(L: number, zone: number, t: number, poser: Pinceau) {
+  const n = Math.floor(t / 25)
+  if (hash(n * 13) > 0.35 || t / 25 - n > 0.06) return
+  let x = L * (0.2 + hash(n) * 0.6)
+  for (let y = 0; y < zone * 0.6; y++) {
+    x += (hash(n * 31 + y) - 0.5) * 2.4
+    poser(x, y, 0xfff8d0)
+  }
+}
+
+export const fond = (a: Ambiance, colonnes: number, rangees: number, t: number) =>
+  cellules(decor(a, colonnes, rangees * 2, t), colonnes, rangees)

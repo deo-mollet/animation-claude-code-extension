@@ -1,43 +1,246 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
+import {
+  evenementDu, graineDu, lumiere, MESSAGES, MOMENTS, tempsDuCode,
+  type Activite, type Ambiance, type Evenement, type Temps,
+} from './ambiance'
 import { fond, SOUS_LA_BARRE } from './decor'
-import { image } from './scene'
-import { saisonDu } from './saison'
+import { image, regleFond } from './scene'
+import { precedente, SAISONS, saisonDu, type CleSaison } from './saison'
 
-const maintenant = async ($: EngineInterface) => saisonDu(new Date(await $.clock.now()))
-
+const NOM = 'animation-claude-code-extension'
 // De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
-const RACCOURCIS = '↑ Re-ask · ⇧⇥ Plan · ⚙ /config'
-const PANNEAU = '#121833' // fond des réponses : bleu nuit, un ton au-dessus du ciel
-const LIGNE_MAX = 100
+const RACCOURCIS = '↑ Rappel · ⇧⇥ Plan · ⚙ /config'
 const RANGEES = 8 // 16 pixels de haut
-const IMAGE_MS = 80 // ~12 images par seconde ; le temps de la scène avance en continu
+const IMAGE_MS = 80 // ~12 images par seconde quand ça bouge
+const REPOS_MS = 60_000 // sans activité depuis une minute : ~2 images par seconde
+const METEO_MS = 30 * 60_000
 
-export const register: Register = on => {
-  let taille = { colonnes: 0, cle: 'automne' as ReturnType<typeof saisonDu>['cle'] }
-  let minuterie: Timer | undefined
-  let t = 0
-  let decor = { colonnes: 0, rangees: 0, cle: 'automne' as ReturnType<typeof saisonDu>['cle'] }
-  let minuterieFond: Timer | undefined
-  let tFond = 0
+const TEMPS: readonly Temps[] = ['clair', 'nuages', 'pluie', 'neige', 'orage']
+const EVENEMENTS: readonly Evenement[] = ['noel', 'halloween', 'nouvel-an', 'changement']
+const ACTIVITES: readonly Activite[] = ['reflexion', 'outil', 'erreur', 'fini']
+const AIDE =
+  '/saison                                  état du thème\n' +
+  '/saison printemps | ete | automne | hiver  forcer une saison\n' +
+  '/saison jour | nuit | aube | crepuscule    forcer un moment\n' +
+  '/saison clair | nuages | pluie | neige | orage   simuler une météo\n' +
+  '/saison noel | halloween | nouvel-an | changement   simuler une fête\n' +
+  '/saison reflexion | outil | erreur | fini  rejouer une réaction\n' +
+  '/saison auto                             tout remettre en automatique'
+
+const sansAccent = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const date = (ms: number) => new Date(ms).toLocaleString('fr-CA', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
+
+// Réglages (userConfig), relus à chaque chargement du module.
+const reglages = { sud: false, anime: true, ville: '', avecMeteo: false, fond: 'auto' }
+// Ce que Claude fait ; l'heure de la dernière activité règle la cadence des images.
+let activite = { etat: 'repos' as Activite, depuis: 0 }
+let derniere = 0
+let enCours = false
+let outils = 0
+// Ce que `/saison` force, la météo réelle, le fond et NO_COLOR.
+let force: { cle?: CleSaison; moment?: keyof typeof MOMENTS; temps?: Temps; evenement?: Evenement } = {}
+let meteo: { temps: Temps; vent: number; lieu: string } | { erreur: string } | null = null
+let clair = false
+let sansCouleur = false
+// Une seule minuterie dessine le décor plein écran et la scène d'accueil, à la cadence voulue.
+const cibles: { fond?: { colonnes: number; rangees: number }; scene?: { requestId: string; colonnes: number } } = {}
+let minuterie: Timer | undefined
+let n = 0
+let t = 0
+let sale = false // une réaction ou un `/saison` : redessiner tout de suite
+
+function ambianceA(ms: number): Ambiance {
+  const d = new Date(ms)
+  const s = saisonDu(d, reglages.sud)
+  const cle = force.cle ?? s.cle
+  const evenement = force.evenement ?? evenementDu(d, s.debut)
+  const ecoule = (ms - activite.depuis) / 1000
+  // Une étoile filante ou une rafale dure quelques secondes, puis on revient au calme (ou à la réflexion).
+  const etat = (activite.etat === 'fini' || activite.etat === 'erreur') && ecoule > 4 ? (enCours ? 'reflexion' : 'repos') : activite.etat
+  const vraie = meteo && 'temps' in meteo ? meteo : null
+
+  return {
+    cle,
+    avant: evenement === 'changement' ? precedente(cle) : null,
+    ...(force.moment ? MOMENTS[force.moment] : lumiere(d, cle)),
+    activite: etat,
+    ecoule,
+    evenement,
+    graine: graineDu(d),
+    temps: force.temps ?? vraie?.temps ?? null,
+    vent: vraie?.vent ?? 0,
+    clair,
+  }
+}
+
+function signaler(etat: Activite, ms: number) {
+  if (activite.etat !== etat) {
+    activite = { etat, depuis: ms }
+    sale = true
+  }
+  derniere = ms
+}
+
+function demarrer($: EngineInterface) {
+  minuterie ??= $.clock.every(IMAGE_MS, async () => {
+    const ms = await $.clock.now()
+    const actif = enCours || ms - derniere < REPOS_MS
+    if (reglages.anime) t += IMAGE_MS / 200
+    // Sans animation : une image fixe, redessinée toutes les ~50 s pour suivre l'heure.
+    const tous = !reglages.anime ? 600 : actif ? 1 : 6
+    if (n++ % tous !== 0 && !sale) return
+    sale = false
+    const a = ambianceA(ms)
+    if (cibles.fond) void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(a, cibles.fond.colonnes, cibles.fond.rangees, t) })
+    if (cibles.scene) void $.ui.blit({ requestId: cibles.scene.requestId, key: 'scene', cells: image(a, cibles.scene.colonnes, RANGEES, (t * 4) / 3) })
+  })
+}
+
+async function lireMeteo($: EngineInterface) {
+  const ville = reglages.ville
+  try {
+    const geo = JSON.parse((await $.http.fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(ville)}&count=1&language=fr&format=json`)).text) as {
+      results?: { latitude?: unknown; longitude?: unknown; name?: unknown }[]
+    }
+    const lieu = geo.results?.[0]
+    if (typeof lieu?.latitude !== 'number' || typeof lieu.longitude !== 'number') {
+      meteo = { erreur: `ville « ${ville} » introuvable` }
+
+      return
+    }
+    // Coordonnées de la ville arrondies : on n'envoie jamais de position précise.
+    const lat = lieu.latitude.toFixed(1)
+    const lon = lieu.longitude.toFixed(1)
+    const prevision = JSON.parse((await $.http.fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,wind_speed_10m`)).text) as {
+      current?: { weather_code?: unknown; wind_speed_10m?: unknown }
+    }
+    const code = prevision.current?.weather_code
+    const vent = prevision.current?.wind_speed_10m
+    if (typeof code !== 'number') {
+      meteo = { erreur: 'réponse météo illisible' }
+
+      return
+    }
+    meteo = { temps: tempsDuCode(code), vent: typeof vent === 'number' ? Math.min(vent, 80) : 0, lieu: String(lieu.name ?? ville) }
+    sale = true
+  } catch (err) {
+    meteo = { erreur: `météo indisponible (${err instanceof Error ? err.message : 'erreur réseau'})` }
+  }
+}
+
+async function reglerFond($: EngineInterface) {
+  if (reglages.fond === 'clair' || reglages.fond === 'sombre') clair = reglages.fond === 'clair'
+  else {
+    const theme = (await $.config.list()).find(row => row.key === 'theme')?.value
+    clair = typeof theme === 'string' && theme.includes('light')
+  }
+  regleFond(clair)
+  sale = true
+}
+
+export const register: Register = (on, options) => {
+  reglages.sud = options.hemisphere === 'sud'
+  reglages.anime = options.animations !== false
+  reglages.ville = typeof options.ville === 'string' ? options.ville.trim() : ''
+  reglages.avecMeteo = options.meteo === true && reglages.ville !== ''
+  reglages.fond = typeof options.fond === 'string' ? options.fond : 'auto'
+
+  on('session.start', async ($, e, next) => {
+    sansCouleur = ((await $.env.get('NO_COLOR')) ?? '') !== ''
+    await reglerFond($).catch(() => undefined)
+    await $.command.register({ name: 'saison', description: 'Thème de saison : état, aperçu d’une saison, d’un moment, d’une météo ou d’une fête', argumentHint: '[saison | moment | météo | fête | auto]' })
+    if (reglages.avecMeteo) {
+      void lireMeteo($)
+      $.clock.every(METEO_MS, () => void lireMeteo($))
+    }
+
+    return next(e)
+  })
+
+  // Le thème de Claude Code passe en clair ou en sombre : le décor suit.
+  on('config.set', { key: 'theme' }, async ($, e, next) => {
+    const r = await next(e)
+    await reglerFond($).catch(() => undefined)
+
+    return r
+  }).catch(($, e, next) => next(e)) // observe seulement : ne refuse jamais un réglage
+
+  // Ce que fait Claude, pour que le décor réagisse.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      enCours = true
+      signaler('reflexion', await $.clock.now())
+    }
+
+    return next(e)
+  })
+  on('tool.call', async ($, e, next) => {
+    outils++
+    signaler('outil', await $.clock.now())
+    let r
+    try {
+      r = await next(e)
+    } finally {
+      outils--
+    }
+    signaler((r as { isError?: boolean }).isError === true ? 'erreur' : outils > 0 ? 'outil' : 'reflexion', await $.clock.now())
+
+    return r
+  }).catch(($, e, next) => next(e)) // observe seulement : un échec ici laisse l'outil tourner, une seule fois
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      enCours = false
+      signaler(e.reason === 'answer' ? 'fini' : e.reason === 'aborted' ? 'repos' : 'erreur', await $.clock.now())
+    }
+
+    return next(e)
+  })
+
+  on('command.run', { command: 'saison' }, async ($, e) => {
+    const mot = sansAccent(e.args)
+    const ms = await $.clock.now()
+    if (mot === 'auto') force = {}
+    else if (mot in SAISONS) force.cle = mot as CleSaison
+    else if (mot in MOMENTS) force.moment = mot as keyof typeof MOMENTS
+    else if ((TEMPS as readonly string[]).includes(mot)) force.temps = mot as Temps
+    else if ((EVENEMENTS as readonly string[]).includes(mot)) force.evenement = mot as Evenement
+    else if ((ACTIVITES as readonly string[]).includes(mot)) signaler(mot as Activite, ms)
+    else if (mot !== '') return { text: `Je ne connais pas « ${e.args.trim()} ».\n${AIDE}` }
+    sale = true
+
+    const s = saisonDu(new Date(ms), reglages.sud)
+    const a = ambianceA(ms)
+    const moment = a.jour > 0.9 ? 'jour' : a.jour < 0.1 ? 'nuit' : a.course < 0.5 ? 'aube' : 'crépuscule'
+    const forces = Object.entries(force).map(([k, v]) => `${k} = ${v}`)
+    const ciel = meteo === null ? (reglages.avecMeteo ? 'en cours de lecture' : 'désactivée (réglage « meteo » dans /config)') : 'erreur' in meteo ? meteo.erreur : `${meteo.temps}, vent ${Math.round(meteo.vent)} km/h (${meteo.lieu})`
+
+    return {
+      text: [
+        `${SAISONS[a.cle].emoji} ${SAISONS[a.cle].nom}${force.cle ? ' (forcée)' : ''} · hémisphère ${reglages.sud ? 'sud' : 'nord'}`,
+        `Saison réelle : ${s.nom.toLowerCase()} jusqu'au ${date(s.fin)}`,
+        `Moment : ${moment} · Fête : ${a.evenement ?? 'aucune'} · Météo : ${ciel}`,
+        `Fond : ${clair ? 'clair' : 'sombre'} · Animations : ${sansCouleur ? 'coupées (NO_COLOR)' : reglages.anime ? 'oui' : 'image fixe'}`,
+        forces.length > 0 ? `Forcé : ${forces.join(', ')} (/saison auto pour revenir)` : '',
+        '',
+        AIDE,
+      ].filter((l, i) => l !== '' || i === 5).join('\n'),
+    }
+  })
 
   // Mode plein écran (/tui) : le décor de saison derrière toute l'interface.
   // Le terminal ne le montre que dans les cases vides : jamais sur le texte ni la zone de saisie.
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
-    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension') {
+    if (e.surface !== 'terminal' || e.plugin !== NOM || sansCouleur) {
       return next(e)
     }
-    const s = await maintenant($)
     const colonnes = Math.min(e.props.columns, 512)
     const rangees = Math.min(e.props.rows, 256)
-    decor = { colonnes, rangees, cle: s.cle }
-    minuterieFond ??= $.clock.every(IMAGE_MS, () => {
-      tFond += IMAGE_MS / 200
-      void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(decor.cle, decor.colonnes, decor.rangees, tFond) })
-    })
+    cibles.fond = { colonnes, rangees }
+    demarrer($)
     const { Raster } = $.ui.resolve(e)
 
-    return <Raster key="fond" columns={colonnes} rows={rangees} cells={fond(s.cle, colonnes, rangees, tFond)} />
+    return <Raster key="fond" columns={colonnes} rows={rangees} cells={fond(ambianceA(await $.clock.now()), colonnes, rangees, t)} />
   })
 
   // En haut de l'écran, au-dessus du logo : la scène animée, loin de la zone de saisie.
@@ -45,49 +248,29 @@ export const register: Register = on => {
     if (e.surface !== 'terminal') {
       return next(e)
     }
-    const s = await maintenant($)
+    const ms = await $.clock.now()
+    const a = ambianceA(ms)
+    const s = saisonDu(new Date(ms), reglages.sud)
+    const saison = SAISONS[a.cle]
     const { Box, Text, Raster } = $.ui.resolve(e)
     const colonnes = Math.max(20, Math.min(e.viewport?.columns ?? 80, 120))
-
     // En plein écran, le décor de fond prend le relais : on garde juste le logo et le message.
-    const pleinEcran = e.viewport?.isFullscreen === true
+    const avecScene = e.viewport?.isFullscreen !== true && !sansCouleur
 
-    if (e.props.isLive && !pleinEcran) {
-      taille = { colonnes, cle: s.cle }
-      // Une seule minuterie ; un blit refusé (en-tête hors écran) ne coûte rien.
-      minuterie ??= $.clock.every(IMAGE_MS, () => {
-        t += IMAGE_MS / 150
-        void $.ui.blit({ requestId: e.requestId, key: 'scene', cells: image(taille.cle, taille.colonnes, RANGEES, t) })
-      })
+    if (e.props.isLive && avecScene) {
+      cibles.scene = { requestId: e.requestId, colonnes }
+      demarrer($)
     }
+    const reste = force.cle ? '' : s.jours <= 1 ? ` Dernier jour de ${saison.nom.toLowerCase()}.` : ` Encore ${s.jours} jours de ${saison.nom.toLowerCase()}.`
 
     return (
       <Box flexDirection="column">
-        {pleinEcran ? null : <Raster key="scene" columns={colonnes} rows={RANGEES} cells={image(s.cle, colonnes, RANGEES, t)} />}
+        {avecScene ? <Raster key="scene" columns={colonnes} rows={RANGEES} cells={image(a, colonnes, RANGEES, t)} /> : null}
         {await next(e)}
-        <Text bold color={s.couleurs[0]}>
-          {s.emoji} {s.voeu} ! Encore {s.jours} jours de {s.nom.toLowerCase()}.
+        <Text bold color={sansCouleur ? undefined : saison.couleurs[0]}>
+          {saison.emoji} {saison.voeu} !{reste}
+          {a.evenement ? ` ${MESSAGES[a.evenement]}` : ''}
         </Text>
-      </Box>
-    )
-  })
-
-  // Les réponses : une marge de chaque côté, un panneau uni et une largeur de lecture limitée.
-  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    if (e.surface !== 'terminal') {
-      return next(e)
-    }
-    const { Box } = $.ui.resolve(e)
-    // Claude Code refuse une largeur fixe autour de sa réponse : une marge droite calculée fait le même effet.
-    const surplus = Math.max(0, (e.viewport?.columns ?? 0) - 6 - LIGNE_MAX)
-
-    // Un panneau uni derrière la réponse : le décor ne passe plus entre les lignes. Une colonne de lecture
-    // de 100 caractères au plus : l'œil retrouve le début de la ligne suivante.
-    return (
-      <Box paddingLeft={3} paddingRight={3 + surplus}>
-        <Box backgroundColor={PANNEAU} paddingX={2}>
-          {await next(e)}
-        </Box>
       </Box>
     )
   })
@@ -97,7 +280,7 @@ export const register: Register = on => {
   // Claude Code ne laisse flotter qu'à `floatColumns` du bord droit : c'est ce qui fixe la longueur gagnée.
   on('ui.render', { component: 'BesidePrompt' }, ($, e, next) => {
     const largeur = e.props.floatColumns - 1
-    if (e.surface !== 'terminal' || e.plugin !== 'animation-claude-code-extension' || largeur < RACCOURCIS.length + 4 || e.props.maxColumns < largeur) {
+    if (e.surface !== 'terminal' || e.plugin !== NOM || largeur < RACCOURCIS.length + 4 || e.props.maxColumns < largeur) {
       return next(e)
     }
     const { Box, Text } = $.ui.resolve(e)
@@ -108,7 +291,7 @@ export const register: Register = on => {
           <Text color="promptBorder">─╮</Text>
           <Text>
             <Text color="promptBorder"> │</Text>
-            <Text color="#c8cde8">  {RACCOURCIS}</Text>
+            <Text color={clair ? '#4a5170' : '#c8cde8'}>  {RACCOURCIS}</Text>
           </Text>
           <Text color="promptBorder">─╯</Text>
         </Box>
@@ -132,5 +315,5 @@ export const register: Register = on => {
   })
 
   // La barre de saisie est la même toute l'année : un texte d'invite neutre, sans décor de saison autour.
-  on('ui.render', { component: 'Placeholder' }, ($, e, next) => next({ ...e, props: { ...e.props, text: 'Type your message...' } }))
+  on('ui.render', { component: 'Placeholder' }, ($, e, next) => next({ ...e, props: { ...e.props, text: 'Écris ton message…' } }))
 }
