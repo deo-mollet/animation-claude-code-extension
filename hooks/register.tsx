@@ -4,7 +4,7 @@ import {
   evenementDu, graineDu, lumiere, MESSAGES, MOMENTS, tempsDuCode,
   type Activite, type Ambiance, type Evenement, type Temps,
 } from './ambiance'
-import { fond, SOUS_LA_BARRE } from './decor'
+import { BANDE, colonneFumee, fond, SOUS_LA_BARRE } from './decor'
 import { image, regleFond } from './scene'
 import { precedente, SAISONS, saisonDu, type CleSaison } from './saison'
 
@@ -12,7 +12,6 @@ const NOM = 'animation-claude-code-extension'
 // De vrais raccourcis : ↑ rappelle le dernier message, Maj+Tab passe en mode plan, /config ouvre les réglages.
 const RACCOURCIS = '↑ Rappel · ⇧⇥ Plan · ⚙ /config'
 const RANGEES = 8 // 16 pixels de haut
-const BANDE = 15 // le paysage sous la barre de saisie, en plein écran : assez haut pour que rien ne soit coupé
 const IMAGE_MS = 33 // 30 images par seconde
 const METEO_MS = 30 * 60_000
 
@@ -45,7 +44,7 @@ let sansCouleur = false
 // Une seule minuterie dessine le décor plein écran et la scène d'accueil, à la cadence voulue.
 const cibles: {
   fond?: { colonnes: number; rangees: number }
-  bande?: { requestId: string; colonnes: number; rangees: number }
+  bande?: { requestId: string; colonnes: number; rangees: number; ecran: number }
   scene?: { requestId: string; colonnes: number }
 } = {}
 let minuterie: Timer | undefined
@@ -79,6 +78,15 @@ function ambianceA(ms: number): Ambiance {
 }
 
 const avecBande = (e: { viewport?: { isFullscreen?: boolean } }) => e.viewport?.isFullscreen === true && !sansCouleur
+// Colonnes gardées libres à droite des réponses pour la fumée ; 0 sur un écran étroit : les réponses prennent tout.
+const marge = (e: { viewport?: { isFullscreen?: boolean; columns?: number } }) => {
+  const L = Math.min(e.viewport?.columns ?? 0, 512)
+  const gauche = avecBande(e) ? colonneFumee(L) : null
+
+  return gauche === null ? 0 : L - gauche
+}
+// Les rangées de la conversation : celles qui s'arrêtent avant la colonne de la fumée.
+const CONVERSATION = ['Welcome', 'UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup', 'ToolProgress', 'CommandOutput', 'InfoNotice', 'Spinner', 'TurnDuration', 'AgentRow', 'CommandRow'] as const
 
 function signaler(etat: Activite, ms: number) {
   if (activite.etat !== etat) {
@@ -98,7 +106,7 @@ function demarrer($: EngineInterface) {
     sale = false
     const a = ambianceA(ms)
     if (cibles.fond) void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(a, cibles.fond.colonnes, cibles.fond.rangees, t, 'ciel') })
-    if (cibles.bande) void $.ui.blit({ requestId: cibles.bande.requestId, key: 'paysage', cells: fond(a, cibles.bande.colonnes, cibles.bande.rangees, t) })
+    if (cibles.bande) void $.ui.blit({ requestId: cibles.bande.requestId, key: 'paysage', cells: fond(a, cibles.bande.colonnes, cibles.bande.rangees, t, 'bande', cibles.bande.ecran) })
     if (cibles.scene) void $.ui.blit({ requestId: cibles.scene.requestId, key: 'scene', cells: image(a, cibles.scene.colonnes, RANGEES, (t * 4) / 3) })
   })
 }
@@ -316,13 +324,14 @@ export const register: Register = (on, options) => {
     const { Box, Text, Raster } = $.ui.resolve(e)
     if (avecBande(e)) {
       const colonnes = Math.min(e.viewport?.columns ?? 80, 512)
-      cibles.bande = { requestId: e.requestId, colonnes, rangees: BANDE }
+      const ecran = Math.min(e.viewport?.rows ?? 0, 256)
+      cibles.bande = { requestId: e.requestId, colonnes, rangees: BANDE, ecran }
       demarrer($)
 
       return (
         <Box flexDirection="column">
           {await next(e)}
-          <Raster key="paysage" columns={colonnes} rows={BANDE} cells={fond(ambianceA(await $.clock.now()), colonnes, BANDE, t)} />
+          <Raster key="paysage" columns={colonnes} rows={BANDE} cells={fond(ambianceA(await $.clock.now()), colonnes, BANDE, t, 'bande', ecran)} />
         </Box>
       )
     }
@@ -333,6 +342,16 @@ export const register: Register = (on, options) => {
         {Array.from({ length: SOUS_LA_BARRE }, (_, i) => <Text key={String(i)}> </Text>)}
       </Box>
     )
+  })
+
+  // Marge droite plutôt qu'une largeur fixe, que Claude Code refuse autour de ses rangées ; redessinées à chaque
+  // redimensionnement, elles reprennent toute la largeur dès que la colonne de la fumée disparaît.
+  on('ui.render', { component: CONVERSATION }, async ($, e, next) => {
+    const droite = e.surface === 'terminal' ? marge(e) : 0
+    if (droite === 0) return next(e)
+    const { Box } = $.ui.resolve(e)
+
+    return <Box paddingRight={droite}>{await next(e)}</Box>
   })
 
   // La barre de saisie est la même toute l'année : un texte d'invite neutre, sans décor de saison autour.

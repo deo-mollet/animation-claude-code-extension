@@ -64,3 +64,17 @@ test('en plein écran, le paysage a sa bande sous la barre de saisie', async ($,
   expect(await ecran.find({ type: 'Raster' })).toBe(undefined)
   await ecran.unmount()
 })
+
+test('sur un écran large, les réponses laissent la colonne de la fumée ; sur un écran étroit, elles prennent tout', async ($, on) => {
+  mock.clock(on, { now: MAINTENANT })
+  const props = { text: 'Bonjour', isFirstOfReply: true }
+  const marge = async (columns: number) => {
+    const r = await $.ui.mount({ plugin: 'animation-claude-code-extension', surface: 'terminal', component: 'AssistantMessage', props, viewport: { columns, rows: 50, isFullscreen: true } })
+    const box = await r.find({ type: 'Box' })
+    await r.unmount()
+
+    return (box?.props as { paddingRight?: number } | undefined)?.paddingRight ?? 0
+  }
+  expect(await marge(180)).toBeGreaterThan(10)
+  expect(await marge(110)).toBe(0)
+})

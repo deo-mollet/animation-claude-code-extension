@@ -44,6 +44,10 @@ const SPRITES_SAISON: Record<CleSaison, { sapin: Recolor; chalet: Recolor; roche
 
 const FLOU = 0.03 // le « mini-flou » : chaque pixel prend 3 % de la moyenne de ses voisins
 export const SOUS_LA_BARRE = 2 // rangées vides ajoutées sous la ligne d'aide : remontent la barre
+export const BANDE = 15 // le paysage sous la barre de saisie, en plein écran : assez haut pour que rien ne soit coupé
+// shortcut: rangées de la barre au-dessus de la bande (état, avis, barre, aide) comptées à 6 ; à mesurer si la barre change.
+const BARRE = 6
+const LECTURE_MIN = 100 // colonnes laissées aux réponses avant d'accorder une colonne à la fumée
 const ZONE_SAISIE = 7 + SOUS_LA_BARRE // rangées du bas sans animation : barre, aide, ligne d'état
 const FUMEE = [0xc3c8da, 0x8d93ad, 0x5d6487] as const // du bas vers le haut
 
@@ -64,6 +68,18 @@ type Fixe = {
   bucheron: [number, number] | null // coin haut gauche du bûcheron, à gauche du chalet
 }
 
+const solY = (x: number, zone: number) => zone - 4 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1)
+const chaletX = (L: number) => Math.min(Math.round(L * 0.84), L - CHALET.largeur - 1)
+const chaletY = (L: number, zone: number) => solY(chaletX(L) + 13, zone) + 2 - CHALET.hauteur
+
+// Bord gauche de la colonne où la fumée monte jusqu'en haut de l'écran ; null si l'écran est trop étroit :
+// les réponses gardent alors toute la largeur.
+export function colonneFumee(L: number): number | null {
+  const gauche = chaletX(L) + 4 - 8 // l'ondulation va jusqu'à 6 colonnes à gauche de la cheminée, plus une case libre
+
+  return L >= 70 && gauche >= LECTURE_MIN ? gauche : null
+}
+
 function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boolean, zone: number): Fixe {
   const p = PALETTES[cle]
   const px: number[] = new Array(L * H).fill(VIDE)
@@ -75,7 +91,7 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
 
     return yi * L + xi
   }
-  const solY = (x: number) => zone - 4 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1)
+  const sol = (x: number) => solY(x, zone)
 
   // Montagne derrière le chalet.
   const sx = Math.round(L * 0.8)
@@ -99,7 +115,7 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
     })
   // Chaque sprite est posé le pied enfoui d'une ou deux rangées : le sol, dessiné après, le recouvre.
   const planter = (sp: Sprite, cx: number, enfoui: number, recolor: Recolor, noter?: (lettre: string, i: number) => void) =>
-    tampon(sp, cx - Math.floor(sp.largeur / 2), solY(cx) + enfoui - sp.hauteur, recolor, noter)
+    tampon(sp, cx - Math.floor(sp.largeur / 2), sol(cx) + enfoui - sp.hauteur, recolor, noter)
 
   // Forêt au loin : trois tailles de sapins, placés un peu autrement chaque jour, aucun coupé par le bord.
   for (let cx = Math.round(L * 0.06); cx < L - 3; cx += 3 + Math.floor(hash(cx + g) * 3)) {
@@ -115,12 +131,12 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
   let bucheron: [number, number] | null = null
   const fenetres: number[] = []
   if (L >= 70) {
-    const x0 = Math.min(Math.round(L * 0.84), L - CHALET.largeur - 1)
-    const y0 = solY(x0 + 13) + 2 - CHALET.hauteur
+    const x0 = chaletX(L)
+    const y0 = chaletY(L, zone)
     tampon(CHALET, x0, y0, r.chalet, (lettre, i) => (lettre === 'y' || lettre === 'Y') && fenetres.push(i))
     cheminee = [x0 + 4, y0 - 1]
     const bx = Math.round(L * 0.775) - 14 // à gauche du rocher
-    bucheron = [bx, solY(bx + 4) + 1 - BUCHERON[0].hauteur]
+    bucheron = [bx, sol(bx + 4) + 1 - BUCHERON[0].hauteur]
     if (halloween) for (const dx of [-3, 3]) planter(CITROUILLE, x0 + 13 + dx * 2, 2, {})
   }
 
@@ -130,9 +146,9 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
 
   // Sol : congère qui s'arrête au-dessus de la zone de saisie ; tout ce qui est autour et sous la barre reste vide.
   for (let x = 0; x < L; x++) {
-    for (let y = solY(x); y < zone; y++) {
+    for (let y = sol(x); y < zone; y++) {
       const fleur = p.fleurs.length > 0 && hash(x * 13 + y * 7) < 0.08
-      poser(x, y, y === solY(x) ? p.sol[0]! : fleur ? pick(p.fleurs, x + y) : pick(p.sol, x * 13 + y * 7))
+      poser(x, y, y === sol(x) ? p.sol[0]! : fleur ? pick(p.fleurs, x + y) : pick(p.sol, x * 13 + y * 7))
     }
   }
 
@@ -161,7 +177,8 @@ let cache: (Fixe & { id: string }) | undefined
 // `bande` : le paysage complet, dans sa bande sous la barre de saisie (aucun texte ne passe dessus).
 // `ciel` : derrière le texte, seulement de petites étoiles fixes, rien qui bouge : le terminal les cache sous les
 // lettres et autour d'elles, jamais de case noire derrière une lettre.
-export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande' | 'ciel' = 'bande'): number[] {
+// `fenetre` : la hauteur de l'écran en pixels, pour que la fumée de la bande rejoigne celle du ciel.
+export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande' | 'ciel' = 'bande', fenetre: number | null = null): number[] {
   const cle = a.cle
   const halloween = a.evenement === 'halloween'
   const bande = mode === 'bande'
@@ -260,23 +277,22 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
     })
   }
 
-  // Colonne de fumée qui ondule, en forme de S, et s'efface en montant ; plus épaisse et plus vive quand Claude
-  // réfléchit, couchée par la rafale quand une commande échoue.
+  // Colonne de fumée qui ondule, en forme de S, et s'efface en montant. Sur un écran assez large elle monte
+  // jusqu'en haut, dans sa colonne à droite des réponses : elle quitte la bande, passe derrière la barre de saisie
+  // et reprend dans le ciel. Sinon elle s'efface dans la bande.
+  const monte = colonneFumee(L) !== null
   if (cheminee) {
     const [cx, cy] = cheminee
-    const haut = Math.min(Math.round(H * (pense ? 0.3 : 0.22)), cy) // s'efface avant le haut de l'image
-    const vitesse = pense ? 1.2 : 0.5
-    const couche = rafale(a) * 0.6 + a.vent * 0.004
-    for (let k = 0; k < haut; k += 0.5) {
-      const r = k / haut
-      const x = cx + Math.sin(k * 0.28 - t * vitesse) * (1.2 + k * 0.12) + k * (0.1 + couche)
-      const c = r < 0.4 ? FUMEE[0] : r < 0.75 ? FUMEE[1] : melange(FUMEE[2], CIEL, (r - 0.75) * 2)
-      const epaisseur = (r < 0.5 ? 3 : r < 0.85 ? 2 : 1) + (pense ? 1 : 0)
-      for (let e = 0; e < epaisseur; e++) ciel(x + e - 1, cy - k, c)
-    }
+    const haut = monte && fenetre !== null ? fenetre - H + cy : Math.min(Math.round(H * (pense ? 0.3 : 0.22)), cy)
+    fumee(a, cx, cy, haut, t, pense, ciel)
+  } else if (!bande && monte) {
+    const base = H - BANDE * 2 + chaletY(L, BANDE * 2) - 1
+    const plafond = H - (BANDE + BARRE) * 2
+    // Le pinceau déborde d'une rangée vers le bas : on s'arrête une rangée avant la barre.
+    fumee(a, chaletX(L) + 4, base, base, t, pense, (x, y, c) => y + 1 < plafond && ciel(x, y, c))
   }
 
-  // Derrière le texte (mode ciel), rien ne bouge : seulement les petites étoiles fixes.
+  // Derrière le texte (mode ciel), rien d'autre ne bouge : seulement les petites étoiles fixes.
   if (!bande) return px
   if (a.evenement === 'nouvel-an') feuxDArtifice(L, zone, t, ciel)
   if (a.temps === 'orage') eclair(L, zone, t, fixe)
@@ -286,6 +302,20 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   etoileFilante(a, L, zone, ciel)
 
   return px
+}
+
+// Plus épaisse et plus vive quand Claude réfléchit, couchée par la rafale quand une commande échoue ; la dérive
+// et l'ondulation sont bornées pour rester dans la colonne de `colonneFumee`.
+function fumee(a: Ambiance, cx: number, cy: number, haut: number, t: number, pense: boolean, poser: Pinceau) {
+  const vitesse = pense ? 1.2 : 0.5
+  const couche = rafale(a) * 0.6 + a.vent * 0.004
+  for (let k = 0; k < haut; k += 0.5) {
+    const r = k / haut
+    const x = cx + Math.sin(k * 0.28 - t * vitesse) * (1.2 + Math.min(k, 25) * 0.12) + Math.min(k * (0.1 + couche), 5)
+    const c = r < 0.4 ? FUMEE[0] : r < 0.75 ? FUMEE[1] : melange(FUMEE[2], CIEL, (r - 0.75) * 2)
+    const epaisseur = (r < 0.5 ? 3 : r < 0.85 ? 2 : 1) + (pense ? 1 : 0)
+    for (let e = 0; e < epaisseur; e++) poser(x + e - 1, cy - k, c)
+  }
 }
 
 // Nuages qui dérivent : deux le jour par beau temps, plus nombreux et plus gris s'il pleut.
@@ -331,5 +361,5 @@ function eclair(L: number, zone: number, t: number, poser: Pinceau) {
   }
 }
 
-export const fond = (a: Ambiance, colonnes: number, rangees: number, t: number, mode: 'bande' | 'ciel' = 'bande') =>
-  cellules(decor(a, colonnes, rangees * 2, t, mode), colonnes, rangees)
+export const fond = (a: Ambiance, colonnes: number, rangees: number, t: number, mode: 'bande' | 'ciel' = 'bande', ecran: number | null = null) =>
+  cellules(decor(a, colonnes, rangees * 2, t, mode, ecran === null ? null : ecran * 2), colonnes, rangees)

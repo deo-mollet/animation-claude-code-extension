@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { AMBIANCE_DE_BASE, type Ambiance } from './ambiance'
-import { decor, fond } from './decor'
+import { BANDE, colonneFumee, decor, fond } from './decor'
 import { attenue, image, pixels, regleFond, VIDE } from './scene'
 
 const SAISONS = ['printemps', 'ete', 'automne', 'hiver'] as const
@@ -46,6 +46,27 @@ test('derrière le texte, le ciel n’a que des points : jamais de bloc plein ni
       }
     }
   }
+})
+
+test('sur un écran large, la fumée monte jusqu’en haut dans sa colonne ; sur un écran étroit, elle reste dans la bande', () => {
+  const L = 180
+  const H = 100
+  const jour = nuit('hiver', { jour: 1, course: 0.5 }) // le jour, le ciel derrière le texte n'a que la fumée
+  const gauche = colonneFumee(L)!
+  expect(gauche).toBeGreaterThanOrEqual(100)
+  for (const temps of [0, 13]) {
+    const fumee = decor(jour, L, H, temps, 'ciel').flatMap((c, i) => (c !== VIDE ? [[i % L, Math.floor(i / L)] as const] : []))
+    expect(fumee.some(([, y]) => y < H * 0.2)).toBe(true) // jusqu'en haut de l'écran
+    expect(fumee.every(([x]) => x >= gauche)).toBe(true) // rien sur les réponses
+    expect(fumee.every(([, y]) => y < H - (BANDE + 6) * 2)).toBe(true) // cachée derrière la barre
+  }
+  expect(differe(decor(jour, L, H, 0, 'ciel'), decor(jour, L, H, 13, 'ciel'))).toBe(true) // elle ondule
+  // La bande la fait monter jusqu'à son bord haut pour qu'elle rejoigne celle du ciel.
+  const seule = decor(jour, L, BANDE * 2, 0)
+  expect(decor(jour, L, BANDE * 2, 0, 'bande', H).slice(0, L).some((c, x) => c !== seule[x])).toBe(true)
+
+  expect(colonneFumee(110)).toBe(null)
+  expect(decor(jour, 110, H, 0, 'ciel').every(c => c === VIDE)).toBe(true)
 })
 
 test('la bande pose le paysage en bas et garde du ciel en haut', () => {
