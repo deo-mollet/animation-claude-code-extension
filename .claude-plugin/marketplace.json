@@ -1,0 +1,5 @@
+{
+  "name": "animation-claude-code-extension",
+  "owner": { "name": "deo-mollet" },
+  "plugins": [{ "name": "animation-claude-code-extension", "source": "./" }]
+}
