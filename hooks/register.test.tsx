@@ -56,7 +56,7 @@ test('en plein écran, le paysage a sa bande sous la barre de saisie', async ($,
   const plein = { columns: 100, rows: 60, isFullscreen: true }
 
   const bande = await $.ui.mount({ plugin: 'animation-claude-code-extension', surface: 'terminal', component: 'PromptHint', props, viewport: plein })
-  expect((await bande.find({ type: 'Raster' }))?.props).toEqual(expect.objectContaining({ columns: 100, rows: 15 }))
+  expect((await bande.find({ type: 'Raster' }))?.props).toEqual(expect.objectContaining({ columns: 98, rows: 15 }))
   await bande.unmount()
 
   // Hors plein écran, la scène d'accueil suffit : pas de bande.

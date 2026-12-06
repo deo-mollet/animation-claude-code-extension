@@ -45,8 +45,6 @@ const SPRITES_SAISON: Record<CleSaison, { sapin: Recolor; chalet: Recolor; roche
 const FLOU = 0.03 // le « mini-flou » : chaque pixel prend 3 % de la moyenne de ses voisins
 export const SOUS_LA_BARRE = 2 // rangées vides ajoutées sous la ligne d'aide : remontent la barre
 export const BANDE = 15 // le paysage sous la barre de saisie, en plein écran : assez haut pour que rien ne soit coupé
-// shortcut: rangées de la barre au-dessus de la bande (état, avis, barre, aide) comptées à 6 ; à mesurer si la barre change.
-const BARRE = 6
 const LECTURE_MIN = 100 // colonnes laissées aux réponses avant d'accorder une colonne à la fumée
 const ZONE_SAISIE = 7 + SOUS_LA_BARRE // rangées du bas sans animation : barre, aide, ligne d'état
 const FUMEE = [0xc3c8da, 0x8d93ad, 0x5d6487] as const // du bas vers le haut
@@ -72,10 +70,16 @@ const solY = (x: number, zone: number) => zone - 4 - Math.round(Math.sin(x * 0.0
 const chaletX = (L: number) => Math.min(Math.round(L * 0.84), L - CHALET.largeur - 1)
 const chaletY = (L: number, zone: number) => solY(chaletX(L) + 13, zone) + 2 - CHALET.hauteur
 
+// shortcut: la ligne d'aide, et la bande sous elle, commencent 2 colonnes après le bord de l'écran (mesuré sur une
+// capture) ; à revoir si Claude Code change ce retrait.
+export const RETRAIT = 2
+// La cheminée, en colonnes de l'écran entier (`L`) : la bande, plus étroite du retrait, y place son chalet.
+const chemineeX = (L: number) => RETRAIT + chaletX(L - RETRAIT) + 4
+
 // Bord gauche de la colonne où la fumée monte jusqu'en haut de l'écran ; null si l'écran est trop étroit :
 // les réponses gardent alors toute la largeur.
 export function colonneFumee(L: number): number | null {
-  const gauche = chaletX(L) + 4 - 8 // l'ondulation va jusqu'à 6 colonnes à gauche de la cheminée, plus une case libre
+  const gauche = chemineeX(L) - 8 // les bouffées vont jusqu'à 7 colonnes à gauche de la cheminée, plus une case libre
 
   return L >= 70 && gauche >= LECTURE_MIN ? gauche : null
 }
@@ -277,19 +281,20 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
     })
   }
 
-  // Colonne de fumée qui ondule, en forme de S, et s'efface en montant. Sur un écran assez large elle monte
-  // jusqu'en haut, dans sa colonne à droite des réponses : elle quitte la bande, passe derrière la barre de saisie
-  // et reprend dans le ciel. Sinon elle s'efface dans la bande.
-  const monte = colonneFumee(L) !== null
+  // Fumée du chalet. Sur un écran assez large elle monte jusqu'en haut, dans sa colonne à droite des réponses,
+  // sans interruption : la bande dessine le bas, le ciel derrière le texte la suite, au même instant et au même
+  // endroit, et le texte de la barre de saisie passe devant elle. Sinon elle s'efface dans la bande.
+  // En mode bande, `L` est la largeur de la bande : l'écran a le retrait en plus.
+  const monte = colonneFumee(bande ? L + RETRAIT : L) !== null
   if (cheminee) {
     const [cx, cy] = cheminee
     const haut = monte && fenetre !== null ? fenetre - H + cy : Math.min(Math.round(H * (pense ? 0.3 : 0.22)), cy)
     fumee(a, cx, cy, haut, t, pense, ciel)
   } else if (!bande && monte) {
-    const base = H - BANDE * 2 + chaletY(L, BANDE * 2) - 1
-    const plafond = H - (BANDE + BARRE) * 2
-    // Le pinceau déborde d'une rangée vers le bas : on s'arrête une rangée avant la barre.
-    fumee(a, chaletX(L) + 4, base, base, t, pense, (x, y, c) => y + 1 < plafond && ciel(x, y, c))
+    const base = H - BANDE * 2 + chaletY(L - RETRAIT, BANDE * 2) - 1
+    // S'arrête au bord haut de la bande, qui dessine la sienne ; le pinceau déborde d'une rangée vers le bas.
+    const bord = H - BANDE * 2
+    fumee(a, chemineeX(L), base, base, t, pense, (x, y, c) => y + 1 < bord && ciel(x, y, c))
   }
 
   // Derrière le texte (mode ciel), rien d'autre ne bouge : seulement les petites étoiles fixes.
@@ -304,17 +309,24 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   return px
 }
 
-// Plus épaisse et plus vive quand Claude réfléchit, couchée par la rafale quand une commande échoue ; la dérive
-// et l'ondulation sont bornées pour rester dans la colonne de `colonneFumee`.
+// Des bouffées rondes qui montent sans à-coups (position au pixel près, recalculée à chaque image), se balancent,
+// grossissent et pâlissent en montant. Plus rapides et plus grosses quand Claude réfléchit, couchées par la
+// rafale quand une commande échoue ; balancement et dérive bornés pour rester dans la colonne de `colonneFumee`.
+// `cx`, `cy` : le haut de la cheminée ; `haut` : la hauteur où elles s'effacent.
 function fumee(a: Ambiance, cx: number, cy: number, haut: number, t: number, pense: boolean, poser: Pinceau) {
-  const vitesse = pense ? 1.2 : 0.5
+  const ECART = 2.5 // pixels entre deux bouffées
+  const avance = t * (pense ? 2 : 1.2) // pixels montés depuis le début (t compte des cinquièmes de seconde)
   const couche = rafale(a) * 0.6 + a.vent * 0.004
-  for (let k = 0; k < haut; k += 0.5) {
+  const derniere = Math.floor(avance / ECART)
+  for (let j = derniere; j > derniere - haut / ECART - 1; j--) {
+    const k = avance - j * ECART // hauteur de la bouffée j au-dessus de la cheminée
+    if (k < 0 || k >= haut) continue
     const r = k / haut
-    const x = cx + Math.sin(k * 0.28 - t * vitesse) * (1.2 + Math.min(k, 25) * 0.12) + Math.min(k * (0.1 + couche), 5)
+    const x = cx + Math.sin(k * 0.06 + hash(j) * 6.28) * Math.min(k * 0.06, 2.5) + Math.min(k * (0.04 + couche), 4)
+    const rayon = (0.9 + Math.min(k, 50) * 0.03) * (pense ? 1.3 : 1) * (r > 0.85 ? 1 - (r - 0.85) * 3 : 1)
     const c = r < 0.4 ? FUMEE[0] : r < 0.75 ? FUMEE[1] : melange(FUMEE[2], CIEL, (r - 0.75) * 2)
-    const epaisseur = (r < 0.5 ? 3 : r < 0.85 ? 2 : 1) + (pense ? 1 : 0)
-    for (let e = 0; e < epaisseur; e++) poser(x + e - 1, cy - k, c)
+    const n = Math.ceil(rayon)
+    for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) if (dx * dx + dy * dy <= rayon * rayon) poser(x + dx, cy - k + dy, c)
   }
 }
 

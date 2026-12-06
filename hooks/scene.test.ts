@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { AMBIANCE_DE_BASE, type Ambiance } from './ambiance'
-import { BANDE, colonneFumee, decor, fond } from './decor'
+import { BANDE, colonneFumee, decor, fond, RETRAIT } from './decor'
 import { attenue, image, pixels, regleFond, VIDE } from './scene'
 
 const SAISONS = ['printemps', 'ete', 'automne', 'hiver'] as const
@@ -58,7 +58,8 @@ test('sur un écran large, la fumée monte jusqu’en haut dans sa colonne ; sur
     const fumee = decor(jour, L, H, temps, 'ciel').flatMap((c, i) => (c !== VIDE ? [[i % L, Math.floor(i / L)] as const] : []))
     expect(fumee.some(([, y]) => y < H * 0.2)).toBe(true) // jusqu'en haut de l'écran
     expect(fumee.every(([x]) => x >= gauche)).toBe(true) // rien sur les réponses
-    expect(fumee.every(([, y]) => y < H - (BANDE + 6) * 2)).toBe(true) // cachée derrière la barre
+    expect(fumee.some(([, y]) => y >= H - BANDE * 2 - 2)).toBe(true) // sans trou jusqu'au paysage
+    expect(fumee.every(([, y]) => y < H - BANDE * 2)).toBe(true) // la bande dessine la sienne
   }
   expect(differe(decor(jour, L, H, 0, 'ciel'), decor(jour, L, H, 13, 'ciel'))).toBe(true) // elle ondule
   // La bande la fait monter jusqu'à son bord haut pour qu'elle rejoigne celle du ciel.
@@ -67,6 +68,17 @@ test('sur un écran large, la fumée monte jusqu’en haut dans sa colonne ; sur
 
   expect(colonneFumee(110)).toBe(null)
   expect(decor(jour, 110, H, 0, 'ciel').every(c => c === VIDE)).toBe(true)
+
+  // Au raccord, la bande (décalée du retrait) et le ciel posent la fumée aux mêmes colonnes, à chaque image.
+  for (const temps of [0, 7.3, 40]) {
+    const milieu = (xs: number[]) => xs.reduce((m, x) => m + x, 0) / xs.length
+    const cielBas = decor(jour, L, H, temps, 'ciel').flatMap((c, i) => (c !== VIDE && Math.floor(i / L) >= H - BANDE * 2 - 4 ? [i % L] : []))
+    const longue = decor(jour, L - RETRAIT, BANDE * 2, temps, 'bande', H)
+    const courte = decor(jour, L - RETRAIT, BANDE * 2, temps)
+    const bandeHaut = longue.flatMap((c, i) => (i < (L - RETRAIT) * 3 && c !== courte[i] ? [(i % (L - RETRAIT)) + RETRAIT] : []))
+    expect(cielBas.length > 0 && bandeHaut.length > 0).toBe(true)
+    expect(Math.abs(milieu(cielBas) - milieu(bandeHaut))).toBeLessThan(2)
+  }
 })
 
 test('la bande pose le paysage en bas et garde du ciel en haut', () => {

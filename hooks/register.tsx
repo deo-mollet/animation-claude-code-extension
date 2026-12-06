@@ -4,7 +4,7 @@ import {
   evenementDu, graineDu, lumiere, MESSAGES, MOMENTS, tempsDuCode,
   type Activite, type Ambiance, type Evenement, type Temps,
 } from './ambiance'
-import { BANDE, colonneFumee, fond, SOUS_LA_BARRE } from './decor'
+import { BANDE, colonneFumee, fond, RETRAIT, SOUS_LA_BARRE } from './decor'
 import { image, regleFond } from './scene'
 import { precedente, SAISONS, saisonDu, type CleSaison } from './saison'
 
@@ -106,7 +106,7 @@ function demarrer($: EngineInterface) {
     sale = false
     const a = ambianceA(ms)
     if (cibles.fond) void $.ui.blit({ requestId: 'site:underlay', key: 'fond', cells: fond(a, cibles.fond.colonnes, cibles.fond.rangees, t, 'ciel') })
-    if (cibles.bande) void $.ui.blit({ requestId: cibles.bande.requestId, key: 'paysage', cells: fond(a, cibles.bande.colonnes, cibles.bande.rangees, t, 'bande', cibles.bande.ecran) })
+    if (cibles.bande) void $.ui.blit({ requestId: cibles.bande.requestId, key: 'paysage', cells: fond(a, cibles.bande.colonnes, cibles.bande.rangees, t, 'bande', cibles.fond?.rangees ?? cibles.bande.ecran) })
     if (cibles.scene) void $.ui.blit({ requestId: cibles.scene.requestId, key: 'scene', cells: image(a, cibles.scene.colonnes, RANGEES, (t * 4) / 3) })
   })
 }
@@ -323,8 +323,10 @@ export const register: Register = (on, options) => {
     }
     const { Box, Text, Raster } = $.ui.resolve(e)
     if (avecBande(e)) {
-      const colonnes = Math.min(e.viewport?.columns ?? 80, 512)
-      const ecran = Math.min(e.viewport?.rows ?? 0, 256)
+      // La bande commence après le retrait de la ligne d'aide : elle s'arrête au bord droit, alignée sur le ciel.
+      const colonnes = Math.min(e.viewport?.columns ?? 80, 512) - RETRAIT
+      // La hauteur de l'écran vue par l'Underlay est à jour même quand seule la hauteur change ; viewport.rows non.
+      const ecran = cibles.fond?.rangees ?? Math.min(e.viewport?.rows ?? 0, 256)
       cibles.bande = { requestId: e.requestId, colonnes, rangees: BANDE, ecran }
       demarrer($)
 
