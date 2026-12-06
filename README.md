@@ -56,11 +56,25 @@ In full-screen mode (`/tui`), the landscape has its own 15-row band just below t
 
 ## Install
 
+**In your terminal** (one line):
+
+```
+claude plugin marketplace add deo-mollet/animation-claude-code-extension && claude plugin install animation-claude-code-extension@animation-claude-code-extension
+```
+
+**Or inside Claude Code:**
+
 ```
 /plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension
 ```
 
-Answer `y` to add the marketplace, then pick a scope.
+Answer `y` to add the marketplace, then pick a scope (`user` = every project).
+
+The mod then loads every time you start `claude`. To update it later:
+
+```
+claude plugin marketplace update animation-claude-code-extension && claude plugin update animation-claude-code-extension@animation-claude-code-extension
+```
 
 ## Development
 
@@ -83,3 +97,13 @@ Un mod qui habille le terminal d'un paysage en pixel art. Il suit la saison, l'h
 - Quand la réponse est finie, une étoile filante traverse le ciel.
 
 Tape `/saison` pour voir l'état du thème et prévisualiser une saison, un moment, une météo ou une fête. Les réglages (hémisphère, animations, fond clair ou sombre, météo et ville) sont dans `/config`.
+
+### Installer
+
+Dans le terminal, une seule ligne :
+
+```
+claude plugin marketplace add deo-mollet/animation-claude-code-extension && claude plugin install animation-claude-code-extension@animation-claude-code-extension
+```
+
+Ou dans Claude Code : `/plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension`, puis `y` et la portée `user`. Le mod se charge ensuite à chaque lancement de `claude`.
