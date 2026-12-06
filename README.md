@@ -1,38 +1,57 @@
 # Animation Claude Code Extension
 
-A Claude Code mod that turns your terminal into a living pixel-art landscape: it follows the **season**, the **time of day**, the **real weather** (optional), the **holidays**, and **what Claude is doing** right now.
+**Your Claude Code terminal becomes a living pixel-art landscape.** It follows the season, the time of day, the holidays, the real weather (optional) and what Claude is doing right now.
 
-| Winter (Christmas lights) | Spring (dawn) |
+![Winter, with Christmas lights](docs/hiver.gif)
+
+## Install in one line
+
+```
+claude plugin marketplace add deo-mollet/animation-claude-code-extension && claude plugin install animation-claude-code-extension@animation-claude-code-extension
+```
+
+Then start `claude`: the landscape is there, and it comes back every time you launch it. Full-screen mode (`/tui`) is recommended.
+
+<details>
+<summary>Prefer to install from inside Claude Code?</summary>
+
+```
+/plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension
+```
+
+Answer `y` to add the marketplace, then pick the `user` scope (every project).
+</details>
+
+## Gallery
+
+| Spring (dawn) | Summer (fireflies at night) |
 | --- | --- |
-| ![Winter](docs/hiver.gif) | ![Spring](docs/printemps.gif) |
-| **Summer (fireflies at night)** | **Autumn (daytime)** |
-| ![Summer](docs/ete.gif) | ![Autumn](docs/automne.gif) |
-| **Claude reacts: a lumberjack works while a command runs, a shooting star when the answer is done** | **Real weather: a storm with wind and rain** |
-| ![Reactions](docs/reactions.gif) | ![Storm](docs/pluie.gif) |
+| ![Spring](docs/printemps.gif) | ![Summer](docs/ete.gif) |
+| **Autumn (daytime)** | **Real weather: storm, wind and rain** |
+| ![Autumn](docs/automne.gif) | ![Storm](docs/pluie.gif) |
 
-*These previews come from the mod's own renderer, outside the terminal. In the terminal, the sky is your terminal's background color.*
+**Claude reacts:** a lumberjack works while a command runs, and a shooting star crosses the sky when the answer is done.
+
+![Reactions](docs/reactions.gif)
+
+*These previews come from the mod's own renderer. In your terminal, the sky is your terminal's background color.*
 
 ## What it does
 
-- **Exact seasons.** Equinoxes and solstices are computed to the minute (Meeus algorithm). Northern or southern hemisphere.
-- **Day and night.** The sun moves across the sky from sunrise to sunset. The landscape's sky turns blue by day and orange near the horizon at dawn and dusk. At night you get the moon, twinkling stars and lit cabin windows.
-- **Claude's activity:**
-  - While Claude thinks, the chimney smokes harder and the windows flicker.
-  - While a tool runs, a lumberjack chops wood.
-  - When a command fails, a gust of wind blows.
-  - When the answer is done, a shooting star crosses the sky.
-- **Holidays.** Lights on the big fir in December, pumpkins in late October, fireworks on New Year's Eve, and on the day a season changes, a mix of the old season's particles and the new one's.
-- **A little different every day.** The forest and the stars are seeded by the date.
-- **Real weather (opt-in).** Rain, snow, storms with lightning, clouds and wind, from [Open-Meteo](https://open-meteo.com) (free, no key). Only the city name you set and rounded coordinates are sent.
-- **Smooth.** 30 fps, with the scene's time tied to the clock (a late frame never makes it jump) and particles placed between pixels. A frame takes about 1 ms to compute.
-- **Accessible:**
-  - `NO_COLOR` turns the scenery off.
-  - Setting `animations` to off gives a still image.
-  - The mod follows Claude Code's light or dark theme.
+| | |
+| --- | --- |
+| **Seasons** | Equinoxes and solstices computed to the minute (Meeus algorithm). Northern or southern hemisphere. |
+| **Time of day** | The sun crosses the sky from sunrise to sunset; the sky turns orange at dawn and dusk. At night: moon, twinkling stars, lit cabin windows. |
+| **Claude's activity** | Thinking: the chimney smokes harder and the windows flicker. Tool running: a lumberjack chops wood. Failed command: a gust of wind. Answer done: a shooting star. |
+| **Holidays** | Lights on the big fir in December, pumpkins in late October, fireworks on New Year's Eve, and both seasons' particles on the day the season changes. |
+| **Weather** (opt-in) | Rain, snow, storms with lightning, clouds and wind, from [Open-Meteo](https://open-meteo.com). Free, no API key. |
+| **Every day is different** | The forest and the stars are seeded by the date. |
 
-In full-screen mode (`/tui`), the landscape has its own 15-row band just below the prompt, so text never runs over it. Behind the conversation there are only a few still, twinkling stars: nothing moves behind the text and there are no dark boxes around letters. On the normal screen, a smaller animated scene sits at the top, above the logo.
+In full-screen mode the landscape has its own 15-row band just below the prompt, so text never runs over it. Behind the conversation there are only a few still stars. On the normal screen, a smaller scene sits at the top, above the logo.
 
-## The `/saison` command
+It runs at 30 fps, and one frame takes about 1 ms to compute.
+
+## Try every scene with `/saison`
 
 ```
 /saison                                         show the theme's state
@@ -44,59 +63,71 @@ In full-screen mode (`/tui`), the landscape has its own 15-row band just below t
 /saison auto                                    back to automatic
 ```
 
-## Settings (`/config`)
+## Settings
+
+Change them in `/config`, or with `/plugin configure animation-claude-code-extension@animation-claude-code-extension`.
 
 | Setting | Values | Default |
 | --- | --- | --- |
 | `hemisphere` | `nord`, `sud` | `nord` |
-| `animations` | on / off (still image) | on |
+| `animations` | on / off (still image, saves battery) | on |
 | `fond` | `auto`, `sombre`, `clair` | `auto` (follows Claude Code's theme) |
 | `meteo` | on / off | off |
 | `ville` | a city name, e.g. `Montréal` | empty |
 
-## Install
+To get real weather, turn `meteo` on and set `ville`.
 
-**In your terminal** (one line):
+**Accessibility:** `NO_COLOR` turns the scenery off, and `animations` off gives a still image.
 
-```
-claude plugin marketplace add deo-mollet/animation-claude-code-extension && claude plugin install animation-claude-code-extension@animation-claude-code-extension
-```
+**Privacy:** the weather feature is off by default. When it is on, only the city name and rounded coordinates are sent to open-meteo.com. Nothing else leaves your computer.
 
-**Or inside Claude Code:**
+## Update or remove
 
 ```
-/plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension
-```
-
-Answer `y` to add the marketplace, then pick a scope (`user` = every project).
-
-The mod then loads every time you start `claude`. To update it later:
-
-```
+# update
 claude plugin marketplace update animation-claude-code-extension && claude plugin update animation-claude-code-extension@animation-claude-code-extension
+
+# uninstall
+claude plugin uninstall animation-claude-code-extension@animation-claude-code-extension
 ```
+
+## FAQ
+
+**Letters in front of the chimney smoke have a dark box behind them.**
+That comes from the terminal: it paints its own background under each letter. Nothing else in the scene moves behind text.
+
+**The sky looks different from the GIFs.**
+In the terminal, the sky is your terminal's background color. Only the landscape band paints its own sky.
+
+**I see nothing.**
+Check that `NO_COLOR` is not set, then run `/saison` to see the theme's state. Tested with Claude Code 2.1.337.
 
 ## Development
 
 ```
+git clone https://github.com/deo-mollet/animation-claude-code-extension
+claude --plugin-dir ./animation-claude-code-extension   # run it from the folder
+
 claude plugin validate .
 claude plugin test .
 ```
 
-The sprites (fir, cabin, rock, lumberjack, pumpkin) are drawn pixel by pixel as "sprite text" in `hooks/sprites.ts`.
+The sprites (fir, cabin, rock, lumberjack, pumpkin) are drawn pixel by pixel as "sprite text" in `hooks/sprites.ts`. The season maths are in `hooks/saison.ts`, and the scene in `hooks/scene.ts`.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
 ## En français
 
-Un mod qui habille le terminal d'un paysage en pixel art. Il suit la saison, l'heure, la météo réelle (en option), les fêtes et ce que fait Claude :
+Un mod qui transforme le terminal de Claude Code en paysage pixel art vivant. Il suit la saison, l'heure, les fêtes, la météo réelle (en option) et ce que fait Claude :
 
 - Pendant que Claude réfléchit, la fumée de la cheminée s'épaissit.
 - Pendant qu'une commande tourne, un bûcheron fend du bois.
 - Quand une commande échoue, une rafale de vent passe.
 - Quand la réponse est finie, une étoile filante traverse le ciel.
-
-Tape `/saison` pour voir l'état du thème et prévisualiser une saison, un moment, une météo ou une fête. Les réglages (hémisphère, animations, fond clair ou sombre, météo et ville) sont dans `/config`.
 
 ### Installer
 
@@ -106,4 +137,16 @@ Dans le terminal, une seule ligne :
 claude plugin marketplace add deo-mollet/animation-claude-code-extension && claude plugin install animation-claude-code-extension@animation-claude-code-extension
 ```
 
-Ou dans Claude Code : `/plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension`, puis `y` et la portée `user`. Le mod se charge ensuite à chaque lancement de `claude`.
+Lance ensuite `claude` : le paysage apparaît à chaque démarrage. Le mode plein écran (`/tui`) est recommandé.
+
+Tu peux aussi l'installer depuis Claude Code. Tape `/plugin install animation-claude-code-extension --marketplace deo-mollet/animation-claude-code-extension`, réponds `y`, puis choisis la portée `user`.
+
+### Utiliser
+
+- `/saison` montre l'état du thème. Il permet aussi de prévisualiser une saison, un moment de la journée, une météo ou une fête.
+- Les réglages sont dans `/config` : hémisphère, animations, fond clair ou sombre, météo et ville.
+- Pour la météo réelle, active `meteo` et indique ta `ville`. Seuls le nom de la ville et des coordonnées arrondies sont envoyés à open-meteo.com.
+
+### Mettre à jour ou désinstaller
+
+Utilise les commandes de la section *Update or remove* ci-dessus.
