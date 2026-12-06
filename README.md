@@ -42,7 +42,7 @@ Answer `y` to add the marketplace, then pick the `user` scope (every project).
 | --- | --- |
 | **Seasons** | Equinoxes and solstices computed to the minute (Meeus algorithm). Northern or southern hemisphere. |
 | **Time of day** | The sun crosses the sky from sunrise to sunset; the sky turns orange at dawn and dusk. At night: moon, twinkling stars, lit cabin windows. |
-| **Claude's activity** | Thinking: the chimney smokes harder and the windows flicker. Tool running: a lumberjack chops wood. Failed command: a gust of wind. Answer done: a shooting star. |
+| **Claude's activity** | Thinking: the chimney smokes and the windows flicker; when Claude stops, the last puffs drift away. Tool running: a lumberjack chops wood. Failed command: a gust of wind. Answer done: a shooting star. |
 | **Holidays** | Lights on the big fir in December, pumpkins in late October, fireworks on New Year's Eve, and both seasons' particles on the day the season changes. |
 | **Weather** (opt-in) | Rain, snow, storms with lightning, clouds and wind, from [Open-Meteo](https://open-meteo.com). Free, no API key. |
 | **Every day is different** | The forest and the stars are seeded by the date. |

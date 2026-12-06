@@ -35,6 +35,8 @@ const reglages = { sud: false, anime: true, ville: '', avecMeteo: false, fond: '
 // Ce que Claude fait ; l'heure de la dernière activité règle la cadence des images.
 let activite = { etat: 'repos' as Activite, depuis: 0 }
 let enCours = false
+// La cheminée fume pendant que Claude réfléchit (heures en ms ; `fin` null tant qu'elle fume).
+let cheminee: { debut: number; fin: number | null } = { debut: 0, fin: 0 }
 let outils = 0
 // Ce que `/saison` force, la météo réelle, le fond et NO_COLOR.
 let force: { cle?: CleSaison; moment?: keyof typeof MOMENTS; temps?: Temps; evenement?: Evenement } = {}
@@ -69,6 +71,7 @@ function ambianceA(ms: number): Ambiance {
     ...(force.moment ? MOMENTS[force.moment] : lumiere(d, cle)),
     activite: etat,
     ecoule,
+    fumee: [(ms - cheminee.debut) / 1000, cheminee.fin === null ? 0 : (ms - cheminee.fin) / 1000],
     evenement,
     graine: graineDu(d),
     temps: force.temps ?? vraie?.temps ?? null,
@@ -89,6 +92,10 @@ const marge = (e: { viewport?: { isFullscreen?: boolean; columns?: number } }) =
 const CONVERSATION = ['Welcome', 'UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup', 'ToolProgress', 'CommandOutput', 'InfoNotice', 'Spinner', 'TurnDuration', 'AgentRow', 'CommandRow'] as const
 
 function signaler(etat: Activite, ms: number) {
+  // Une commande qui échoue en plein tour ne coupe pas la fumée : la rafale la couche seulement.
+  const fume = etat === 'reflexion' || etat === 'outil' || (etat === 'erreur' && enCours)
+  if (fume && cheminee.fin !== null) cheminee = { debut: ms, fin: null }
+  else if (!fume && cheminee.fin === null) cheminee.fin = ms
   if (activite.etat !== etat) {
     activite = { etat, depuis: ms }
     sale = true

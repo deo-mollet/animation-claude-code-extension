@@ -288,13 +288,13 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   const monte = colonneFumee(bande ? L + RETRAIT : L) !== null
   if (cheminee) {
     const [cx, cy] = cheminee
-    const haut = monte && fenetre !== null ? fenetre - H + cy : Math.min(Math.round(H * (pense ? 0.3 : 0.22)), cy)
-    fumee(a, cx, cy, haut, t, pense, ciel)
+    const haut = monte && fenetre !== null ? fenetre - H + cy : Math.min(Math.round(H * 0.3), cy)
+    fumee(a, cx, cy, haut, t, ciel)
   } else if (!bande && monte) {
     const base = H - BANDE * 2 + chaletY(L - RETRAIT, BANDE * 2) - 1
     // S'arrête au bord haut de la bande, qui dessine la sienne ; le pinceau déborde d'une rangée vers le bas.
     const bord = H - BANDE * 2
-    fumee(a, chemineeX(L), base, base, t, pense, (x, y, c) => y + 1 < bord && ciel(x, y, c))
+    fumee(a, chemineeX(L), base, base, t, (x, y, c) => y + 1 < bord && ciel(x, y, c))
   }
 
   // Derrière le texte (mode ciel), rien d'autre ne bouge : seulement les petites étoiles fixes.
@@ -310,20 +310,23 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
 }
 
 // Des bouffées rondes qui montent sans à-coups (position au pixel près, recalculée à chaque image), se balancent,
-// grossissent et pâlissent en montant. Plus rapides et plus grosses quand Claude réfléchit, couchées par la
-// rafale quand une commande échoue ; balancement et dérive bornés pour rester dans la colonne de `colonneFumee`.
+// grossissent et pâlissent en montant. La cheminée ne fume que pendant que Claude réfléchit : quand il s'arrête,
+// plus aucune bouffée ne sort et les dernières finissent de monter. Couchées par la rafale quand une commande
+// échoue ; balancement et dérive bornés pour rester dans la colonne de `colonneFumee`.
 // `cx`, `cy` : le haut de la cheminée ; `haut` : la hauteur où elles s'effacent.
-function fumee(a: Ambiance, cx: number, cy: number, haut: number, t: number, pense: boolean, poser: Pinceau) {
+function fumee(a: Ambiance, cx: number, cy: number, haut: number, t: number, poser: Pinceau) {
   const ECART = 2.5 // pixels entre deux bouffées
-  const avance = t * (pense ? 2 : 1.2) // pixels montés depuis le début (t compte des cinquièmes de seconde)
+  const avance = t * 2 // pixels montés depuis le début (t compte des cinquièmes de seconde)
+  // Seules sortent les bouffées nées pendant que la cheminée fumait (`a.fumee`, en secondes, soit 10 pixels).
+  const [debut, fin] = [avance - a.fumee[0] * 10, avance - a.fumee[1] * 10]
   const couche = rafale(a) * 0.6 + a.vent * 0.004
   const derniere = Math.floor(avance / ECART)
   for (let j = derniere; j > derniere - haut / ECART - 1; j--) {
     const k = avance - j * ECART // hauteur de la bouffée j au-dessus de la cheminée
-    if (k < 0 || k >= haut) continue
+    if (k < 0 || k >= haut || j * ECART <= debut || j * ECART > fin) continue
     const r = k / haut
     const x = cx + Math.sin(k * 0.06 + hash(j) * 6.28) * Math.min(k * 0.06, 2.5) + Math.min(k * (0.04 + couche), 4)
-    const rayon = (0.9 + Math.min(k, 50) * 0.03) * (pense ? 1.3 : 1) * (r > 0.85 ? 1 - (r - 0.85) * 3 : 1)
+    const rayon = (0.9 + Math.min(k, 50) * 0.03) * 1.3 * (r > 0.85 ? 1 - (r - 0.85) * 3 : 1)
     const c = r < 0.4 ? FUMEE[0] : r < 0.75 ? FUMEE[1] : melange(FUMEE[2], CIEL, (r - 0.75) * 2)
     const n = Math.ceil(rayon)
     for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) if (dx * dx + dy * dy <= rayon * rayon) poser(x + dx, cy - k + dy, c)

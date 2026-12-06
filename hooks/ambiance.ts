@@ -12,6 +12,7 @@ export type Ambiance = {
   course: number // trajet du soleil : 0 au lever, 1 au coucher
   activite: Activite
   ecoule: number // secondes depuis le début de l'activité
+  fumee: readonly [number, number] // secondes depuis que la cheminée s'est mise à fumer, puis depuis qu'elle s'est arrêtée (0 : elle fume)
   evenement: Evenement | null
   graine: number // change chaque jour : le décor varie un peu
   temps: Temps | null // météo réelle (ou simulée), null sans météo
@@ -20,7 +21,7 @@ export type Ambiance = {
 }
 
 export const AMBIANCE_DE_BASE: Ambiance = {
-  cle: 'automne', avant: null, jour: 0, course: 0, activite: 'repos', ecoule: 0,
+  cle: 'automne', avant: null, jour: 0, course: 0, activite: 'repos', ecoule: 0, fumee: [0, 0],
   evenement: null, graine: 0, temps: null, vent: 0, clair: false,
 }
 

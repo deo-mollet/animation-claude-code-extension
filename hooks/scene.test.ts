@@ -51,7 +51,7 @@ test('derrière le texte, le ciel n’a que des points : jamais de bloc plein ni
 test('sur un écran large, la fumée monte jusqu’en haut dans sa colonne ; sur un écran étroit, elle reste dans la bande', () => {
   const L = 180
   const H = 100
-  const jour = nuit('hiver', { jour: 1, course: 0.5 }) // le jour, le ciel derrière le texte n'a que la fumée
+  const jour = nuit('hiver', { jour: 1, course: 0.5, fumee: [600, 0] }) // le jour, le ciel derrière le texte n'a que la fumée
   const gauche = colonneFumee(L)!
   expect(gauche).toBeGreaterThanOrEqual(100)
   for (const temps of [0, 13]) {
@@ -81,6 +81,23 @@ test('sur un écran large, la fumée monte jusqu’en haut dans sa colonne ; sur
   }
 })
 
+test('la cheminée ne fume que pendant que Claude réfléchit, et la fumée monte sans apparaître d’un coup', () => {
+  const bouffees = (fumee: readonly [number, number]) => {
+    const px = decor(nuit('hiver', { jour: 1, course: 0.5, fumee }), 180, 100, 50, 'ciel')
+    return px.flatMap((c, i) => (c !== VIDE ? [Math.floor(i / 180)] : []))
+  }
+  expect(bouffees([0, 0])).toEqual([]) // au repos : rien
+  expect(bouffees([600, 600])).toEqual([]) // arrêtée depuis longtemps : partie
+  const toute = bouffees([600, 0])
+  expect(toute.some(y => y < 20)).toBe(true) // elle fume depuis longtemps : jusqu'en haut
+  const debut = bouffees([3, 0]) // vient de commencer : la colonne monte, sans encore atteindre le haut
+  expect(debut.length).toBeGreaterThan(0)
+  expect(Math.min(...debut)).toBeGreaterThan(Math.min(...toute) + 20)
+  const fin = bouffees([600, 3]) // vient de s'arrêter : les dernières bouffées montent, plus rien près de la cheminée
+  expect(fin.length).toBeGreaterThan(0)
+  expect(Math.max(...fin)).toBeLessThan(Math.max(...toute) - 20)
+})
+
 test('la bande pose le paysage en bas et garde du ciel en haut', () => {
   for (const cle of SAISONS) {
     const px = decor(nuit(cle), 120, 24, 10)
@@ -99,7 +116,8 @@ test('le jour et la nuit, les fêtes, la météo et les réactions changent le d
     { evenement: 'halloween' },
     { temps: 'pluie' },
     { activite: 'outil' }, // le bûcheron
-    { activite: 'reflexion' }, // fumée plus épaisse
+    { activite: 'reflexion' }, // fenêtres qui vacillent
+    { fumee: [600, 0] }, // la cheminée fume
     { activite: 'fini', ecoule: 0.5 }, // étoile filante
     { activite: 'erreur', ecoule: 1.5 }, // rafale
     { graine: 42 }, // un autre jour
