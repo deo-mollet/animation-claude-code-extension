@@ -1,8 +1,8 @@
 // Décor plein écran, même composition pour chaque saison : grand sapin à gauche, forêt au loin,
 // montagne et chalet fumant à droite, flocons ou étoiles dans le ciel, zone de saisie dégagée en bas.
 import type { Ambiance } from './ambiance'
-import { CIEL, cellules, doux, encre, etoileFilante, hash, melange, pick, rafale, soleilEtLune, tombe, VIDE, type CleSaison, type Pinceau } from './scene'
-import { BUCHERON, CHALET, CITROUILLE, PIN_GRAND, PIN_MOYEN, PIN_PETIT, ROCHER, SAPIN, type Sprite } from './sprites'
+import { CIEL, VIF, cellules, doux, encre, etoileFilante, hash, melange, pick, rafale, soleilEtLune, tombe, VIDE, type CleSaison, type Pinceau } from './scene'
+import { BUCHERON, CHALET, CITROUILLE, CLAUDE, PIN_GRAND, PIN_MOYEN, PIN_PETIT, ROCHER, SAPIN, type Sprite } from './sprites'
 
 type Palette = {
   sol: readonly number[] // neige, feuilles ou herbe
@@ -64,6 +64,9 @@ type Fixe = {
   fenetres: number[] // pixels des fenêtres du chalet : allumées la nuit, éteintes le jour
   guirlande: number[] // pixels du grand sapin où pendent les lumières de Noël
   bucheron: [number, number] | null // coin haut gauche du bûcheron, à gauche du chalet
+  chalet: [number, number] | null // coin haut gauche du chalet
+  porte: number[] // pixels de la porte du chalet : ouverte quand le mini Claude entre ou sort
+  vitre: Set<number> // pixels de la grande fenêtre, où l'on voit le mini Claude travailler
 }
 
 const solY = (x: number, zone: number) => zone - 4 - Math.round(Math.sin(x * 0.05) * 1.5 + Math.sin(x * 0.15 + 1) * 1)
@@ -133,11 +136,20 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
   // Chalet ; la fumée part du haut de sa cheminée (colonne 4 du sprite).
   let cheminee: [number, number] | null = null
   let bucheron: [number, number] | null = null
+  let chalet: [number, number] | null = null
   const fenetres: number[] = []
+  const porte: number[] = []
+  const vitre = new Set<number>()
   if (L >= 70) {
     const x0 = chaletX(L)
     const y0 = chaletY(L, zone)
-    tampon(CHALET, x0, y0, r.chalet, (lettre, i) => (lettre === 'y' || lettre === 'Y') && fenetres.push(i))
+    chalet = [x0, y0]
+    tampon(CHALET, x0, y0, r.chalet, (lettre, i) => {
+      if (lettre === 'y' || lettre === 'Y') {
+        fenetres.push(i)
+        if (i % L >= x0 + 11) vitre.add(i)
+      } else if ('Ddk'.includes(lettre)) porte.push(i)
+    })
     cheminee = [x0 + 4, y0 - 1]
     const bx = Math.round(L * 0.775) - 14 // à gauche du rocher
     bucheron = [bx, sol(bx + 4) + 1 - BUCHERON[0].hauteur]
@@ -156,7 +168,7 @@ function paysage(cle: CleSaison, L: number, H: number, g: number, halloween: boo
     }
   }
 
-  return { px: flou(px, L, H), cheminee, zone, fenetres, guirlande, bucheron }
+  return { px: flou(px, L, H), cheminee, zone, fenetres, guirlande, bucheron, chalet, porte, vitre }
 }
 
 function flou(px: readonly number[], L: number, H: number): number[] {
@@ -188,7 +200,7 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   const bande = mode === 'bande'
   const id = `${cle}:${L}:${H}:${a.graine}:${halloween}:${CIEL}`
   if (bande && cache?.id !== id) cache = { id, ...paysage(cle, L, H, a.graine, halloween, H) }
-  const fixeDuPaysage = bande ? cache! : { px: new Array<number>(L * H).fill(VIDE), cheminee: null, zone: H - ZONE_SAISIE * 2, fenetres: [], guirlande: [], bucheron: null }
+  const fixeDuPaysage = bande ? cache! : { px: new Array<number>(L * H).fill(VIDE), cheminee: null, zone: H - ZONE_SAISIE * 2, fenetres: [], guirlande: [], bucheron: null, chalet: null, porte: [], vitre: new Set<number>() }
   const { zone, cheminee } = fixeDuPaysage
   const p = PALETTES[cle]
   const g = a.graine
@@ -281,6 +293,8 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
     })
   }
 
+  miniClaude(a, fixeDuPaysage, L, zone, t, px)
+
   // Fumée du chalet. Sur un écran assez large elle monte jusqu'en haut, dans sa colonne à droite des réponses,
   // sans interruption : la bande dessine le bas, le ciel derrière le texte la suite, au même instant et au même
   // endroit, et le texte de la barre de saisie passe devant elle. Sinon elle s'efface dans la bande.
@@ -307,6 +321,56 @@ export function decor(a: Ambiance, L: number, H: number, t: number, mode: 'bande
   etoileFilante(a, L, zone, ciel)
 
   return px
+}
+
+const VITESSE = 8 // pixels par seconde quand le mini Claude marche
+const PORTE_S = 0.3 // secondes : la porte s'ouvre avec Claude devant, puis reste ouverte sans lui
+const SALUT_S = 1.5 // il salue de la main en arrivant à sa place
+const PORTE_OUVERTE = 0x3a2418
+
+// Le mini Claude attend à gauche du chalet. Quand on lui envoie un message, il marche jusqu'à la porte, entre, et
+// on le voit travailler derrière la grande fenêtre ; quand il a fini, il ressort, retourne à sa place et salue.
+// Un tour très court qui finit avant qu'il soit entré le fait ressortir de la porte : c'est voulu, ça reste lisible.
+function miniClaude(a: Ambiance, f: Fixe, L: number, zone: number, t: number, px: number[]) {
+  if (!f.chalet) return
+  const [x0, y0] = f.chalet
+  const place = x0 - 11 // bord gauche du sprite à sa place
+  const devant = x0 + 1 // bord gauche du sprite devant la porte (centrée en x0 + 5)
+  const trajet = (devant - place) / VITESSE
+  const { dedans, depuis: s } = a.claude
+  const marche = Math.floor(s * 6) % 2 ? CLAUDE.pas : CLAUDE.debout
+  let x: number | null = null
+  let sp: Sprite = CLAUDE.debout
+  let ouverte = false
+  if (dedans) {
+    if (s < trajet) [x, sp] = [place + (devant - place) * (s / trajet), marche]
+    else if (s < trajet + PORTE_S) [x, ouverte] = [devant, true]
+    else ouverte = s < trajet + 2 * PORTE_S
+  } else {
+    const arrive = 2 * PORTE_S + trajet
+    if (s < PORTE_S) ouverte = true
+    else if (s < 2 * PORTE_S) [x, ouverte] = [devant, true]
+    else if (s < arrive) [x, sp] = [devant + (place - devant) * ((s - 2 * PORTE_S) / trajet), marche]
+    else [x, sp] = [place, s < arrive + SALUT_S && Math.floor(s * 4) % 2 ? CLAUDE.salut : CLAUDE.debout]
+  }
+  if (ouverte) for (const i of f.porte) px[i] = PORTE_OUVERTE
+  const cligne = s % 4 < 0.15
+  const poser = (sp: Sprite, gx: number, gy: number, ici: (i: number) => boolean, teinte: (c: number) => number) =>
+    sp.grille.forEach((ligne, y) => {
+      for (let xx = 0; xx < ligne.length; xx++) {
+        const lettre = ligne[xx]!
+        const [px0, py] = [gx + xx, gy + y]
+        if (lettre === '.' || px0 < 0 || px0 >= L || py < 0 || py >= zone || !ici(py * L + px0)) continue
+        px[py * L + px0] = teinte(sp.palette[cligne && lettre === 'K' ? 'o' : lettre]!)
+      }
+    })
+  if (x !== null) {
+    const gx = Math.round(x)
+    poser(sp, gx, solY(gx + 4, zone) + 1 - sp.hauteur, () => true, c => c | VIF)
+  } else if (dedans && !ouverte) {
+    // Derrière la vitre : il hoche la tête en tapant, du même orange que dehors.
+    poser(CLAUDE.debout, x0 + 13, y0 + 12 + (Math.floor(t / 2) % 2), i => f.vitre.has(i), c => c | VIF)
+  }
 }
 
 // Des bouffées rondes qui montent sans à-coups (position au pixel près, recalculée à chaque image), se balancent,

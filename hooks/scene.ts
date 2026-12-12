@@ -24,6 +24,7 @@ export const STYLES: Record<CleSaison, Style> = {
 }
 
 export const VIDE = 0x01000000 // couleur par défaut du terminal
+export const VIF = 0x02000000 // marque une couleur que `attenue` laisse telle quelle (le mini Claude, toujours du même orange)
 export const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
 
@@ -204,6 +205,7 @@ const DESATURE = 0.5
 const ATTENUE = 0.45
 export function attenue(c: number): number {
   if (c === VIDE) return c
+  if (c & VIF) return c & 0xffffff
   const gris = Math.round(((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11)
 
   return melange(melange(c, gris * 0x010101, DESATURE), CIEL, ATTENUE)

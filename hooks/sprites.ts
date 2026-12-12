@@ -67,6 +67,9 @@ b = #3f2113  poutres d'angle
 y = #ffb347  fenêtre allumée
 Y = #ffd27a  reflet de la fenêtre
 f = #2a1a14  cadres
+D = #9a6238  porte
+d = #7a4a2a  porte à l'ombre
+k = #e0b050  poignée
 ---
 ...rrr....................
 ...cCC....................
@@ -80,12 +83,12 @@ rrrrrrrrrrrrRppppppppppRr.
 RRRRRRRRRRrRppppppppppppRr
 eeeeeeeeeeeeeeeeeeeeeeeeee
 bwwwwwwwwwbwwwwwwwwwwwwwwb
-bWYYWWWWWWbWWYYyyfYYyyWWWb
-bwYywwYYywbwwYyyyfyyyywwwb
-bWyyWWYyyWbWWfffffffffWWWb
-bwyywwyyywbwwYyyyfyyyywwwb
-bWyyWWyyyWbWWyyyyfyyyyWWWb
-bwyywfffffbwfffffffffffwwb
+bWfffffffWbWWYYyyfYYyyWWWb
+bwfDDDDdfwbwwYyyyfyyyywwwb
+bWfDDDDdfWbWWfffffffffWWWb
+bwfDDDkdfwbwwYyyyfyyyywwwb
+bWfDDDDdfWbWWyyyyfyyyyWWWb
+bwfDDDDdfwbwfffffffffffwwb
 bffffWWWWWbWWWWWWWWWWWWWWb
 bwwwwwwwwwbwwwwwwwwwwwwwwb`)
 
@@ -194,3 +197,31 @@ y = #ffe066  bougie à l'intérieur
 oyOyo
 oOyOo
 .oOo.`)
+
+
+// Le mini Claude (mascotte terracotta de Claude Code) : il attend près du chalet, y entre travailler quand on lui
+// demande quelque chose et ressort quand il a fini. Debout, en marche, et le bras levé pour saluer.
+const CORPS = `o = #d97757  corps (orange Claude, le même partout)
+K = #1f1410  yeux
+---
+`
+export const CLAUDE = {
+  debout: lire(`${CORPS}.oooooo..
+.oKoooKo.
+ooooooooo
+.oooooooo
+.ooooooo.
+.o.o.o.o.`),
+  pas: lire(`${CORPS}.oooooo..
+.oKoooKo.
+ooooooooo
+.oooooooo
+.ooooooo.
+..oo.oo..`),
+  salut: lire(`${CORPS}ooooooo..
+ooKoooKo.
+.oooooooo
+.oooooooo
+.ooooooo.
+.o.o.o.o.`),
+} as const

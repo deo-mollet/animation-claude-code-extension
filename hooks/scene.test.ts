@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { AMBIANCE_DE_BASE, type Ambiance } from './ambiance'
 import { BANDE, colonneFumee, decor, fond, RETRAIT } from './decor'
-import { attenue, image, pixels, regleFond, VIDE } from './scene'
+import { attenue, image, pixels, regleFond, VIDE, VIF } from './scene'
 
 const SAISONS = ['printemps', 'ete', 'automne', 'hiver'] as const
 const nuit = (cle: Ambiance['cle'], plus: Partial<Ambiance> = {}): Ambiance => ({ ...AMBIANCE_DE_BASE, cle, ...plus })
@@ -139,4 +139,23 @@ test('les couleurs sont atténuées pour laisser le texte lisible', () => {
   const [r, v, b] = canaux(attenue(0xff0000))
   expect(r - Math.max(v, b)).toBeLessThan(90) // le rouge vif perd la moitié de sa saturation
   expect(attenue(VIDE)).toBe(VIDE) // le fond du terminal reste transparent
+})
+
+test('le mini Claude attend dehors, entre dans le chalet pendant qu’il travaille et ressort quand il a fini', () => {
+  const ORANGE = 0xd97757 | VIF
+  const L = 160
+  const H = BANDE * 2
+  const vu = (dedans: boolean, depuis: number) => {
+    const px = decor(nuit('hiver', { claude: { dedans, depuis } }), L, H, 0)
+    // Colonnes où l'on voit son corps, dehors à gauche du chalet ou devant la porte (la vitre est plus à droite).
+    return px.flatMap((c, i) => (c === ORANGE ? [i % L] : []))
+  }
+  const dehors = vu(false, 100)
+  expect(dehors.length).toBeGreaterThan(10)
+  expect(vu(true, 0.6).length).toBeGreaterThan(10) // il marche vers la porte…
+  expect(Math.min(...vu(true, 0.6))).toBeGreaterThan(Math.min(...dehors)) // …vers la droite
+  const fenetre = vu(true, 30) // dedans : seulement derrière la vitre, à droite de la porte
+  expect(fenetre.length).toBeGreaterThan(5)
+  expect(Math.min(...fenetre)).toBeGreaterThan(Math.max(...vu(true, 0.6)))
+  expect(vu(false, 0.45).length).toBeGreaterThan(10) // il ressort par la porte
 })

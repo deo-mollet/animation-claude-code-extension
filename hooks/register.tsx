@@ -72,6 +72,8 @@ function ambianceA(ms: number): Ambiance {
     activite: etat,
     ecoule,
     fumee: [(ms - cheminee.debut) / 1000, cheminee.fin === null ? 0 : (ms - cheminee.fin) / 1000],
+    // Le mini Claude est dans le chalet tant que la cheminée fume : du message envoyé jusqu'à la fin de la réponse.
+    claude: cheminee.fin === null ? { dedans: true, depuis: (ms - cheminee.debut) / 1000 } : { dedans: false, depuis: (ms - cheminee.fin) / 1000 },
     evenement,
     graine: graineDu(d),
     temps: force.temps ?? vraie?.temps ?? null,
