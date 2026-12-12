@@ -7,6 +7,7 @@
     "animations": { "type": "boolean", "title": "Animations", "description": "Désactivé : une image fixe (mouvement réduit, batterie)", "default": true },
     "fond": { "type": "string", "title": "Fond du terminal", "description": "auto suit le thème de Claude Code (clair ou sombre)", "default": "auto", "options": ["auto", "sombre", "clair"] },
     "meteo": { "type": "boolean", "title": "Météo réelle", "description": "Neige ou pluie quand il en tombe dehors (Open-Meteo, gratuit). Envoie le nom de la ville à open-meteo.com", "default": false },
-    "ville": { "type": "string", "title": "Ville pour la météo", "description": "Par exemple : Montréal", "default": "" }
+    "ville": { "type": "string", "title": "Ville pour la météo", "description": "Par exemple : Montréal", "default": "" },
+    "barre": { "type": "boolean", "title": "Icône dans la barre de menus (macOS)", "description": "Un mini Claude par terminal en haut de l'écran, numéroté par ordre d'ouverture : il marche quand Claude travaille", "default": true }
   }
 }

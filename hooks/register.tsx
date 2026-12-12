@@ -31,7 +31,9 @@ const sansAccent = (s: string) => s.trim().toLowerCase().normalize('NFD').replac
 const date = (ms: number) => new Date(ms).toLocaleString('fr-CA', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
 
 // Réglages (userConfig), relus à chaque chargement du module.
-const reglages = { sud: false, anime: true, ville: '', avecMeteo: false, fond: 'auto' }
+const reglages = { sud: false, anime: true, ville: '', avecMeteo: false, fond: 'auto', barre: true }
+// Le fichier de ce terminal pour la barre de menus de macOS (barre/ClaudeBarre.swift), nommé par le pid de Claude.
+let barre: { fichier: string; dossier: string } | undefined
 // Ce que Claude fait ; l'heure de la dernière activité règle la cadence des images.
 let activite = { etat: 'repos' as Activite, depuis: 0 }
 let enCours = false
@@ -152,6 +154,16 @@ async function lireMeteo($: EngineInterface) {
   }
 }
 
+async function ouvrirBarre($: EngineInterface, dossier: string) {
+  const env = await $.process.hookEnv()
+  const maison = await $.env.get('HOME')
+  if (!maison || !env.CLAUDE_PID || !env.CLAUDE_PLUGIN_ROOT) return
+  barre = { fichier: `${maison}/.claude/barre-claude/${env.CLAUDE_PID}.json`, dossier }
+  await $.fs.write(barre.fichier, JSON.stringify({ etat: 'idle', dossier }))
+  // La première fois, compile l'app (quelques secondes) : on n'attend pas.
+  void $.process.run(['/bin/sh', `${env.CLAUDE_PLUGIN_ROOT}/barre/lance.sh`], { env, timeoutMs: 180_000 }).catch(() => undefined)
+}
+
 async function reglerFond($: EngineInterface) {
   if (reglages.fond === 'clair' || reglages.fond === 'sombre') clair = reglages.fond === 'clair'
   else {
@@ -168,6 +180,7 @@ export const register: Register = (on, options) => {
   reglages.ville = typeof options.ville === 'string' ? options.ville.trim() : ''
   reglages.avecMeteo = options.meteo === true && reglages.ville !== ''
   reglages.fond = typeof options.fond === 'string' ? options.fond : 'auto'
+  reglages.barre = options.barre !== false
 
   on('session.start', async ($, e, next) => {
     sansCouleur = ((await $.env.get('NO_COLOR')) ?? '') !== ''
@@ -177,6 +190,7 @@ export const register: Register = (on, options) => {
       void lireMeteo($)
       $.clock.every(METEO_MS, () => void lireMeteo($))
     }
+    if (reglages.barre && e.isInteractive && (await $.session.machine()).sysname === 'Darwin') await ouvrirBarre($, e.cwd).catch(() => undefined)
 
     return next(e)
   })
@@ -188,6 +202,19 @@ export const register: Register = (on, options) => {
 
     return r
   }).catch(($, e, next) => next(e)) // observe seulement : ne refuse jamais un réglage
+
+  // L'icône de la barre de menus suit l'état de la session : busy (travaille), waiting (t'attend), idle (prêt).
+  on('session.state', async ($, e, next) => {
+    if (barre) await $.fs.write(barre.fichier, JSON.stringify({ etat: e.status, dossier: barre.dossier })).catch(() => undefined)
+
+    return next(e)
+  })
+  on('session.end', async ($, e, next) => {
+    // Mod désactivé : l'icône part. Fin de Claude : l'app voit le pid disparaître et retire l'icône seule.
+    if (barre && e.reason === 'unload') await $.fs.remove(barre.fichier).catch(() => undefined)
+
+    return next(e)
+  })
 
   // Ce que fait Claude, pour que le décor réagisse.
   on('turn.start', async ($, e, next) => {

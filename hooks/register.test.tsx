@@ -78,3 +78,24 @@ test('sur un écran large, les réponses laissent la colonne de la fumée ; sur 
   expect(await marge(180)).toBeGreaterThan(10)
   expect(await marge(110)).toBe(0)
 })
+
+test('sur macOS, chaque terminal a son fichier pour la barre de menus, qui suit l’état de Claude', async ($, on) => {
+  mock.clock(on, { now: MAINTENANT })
+  mock.env(on, { HOME: '/Users/moi' })
+  const ecrits: { path: string; text: string }[] = []
+  const lances: (readonly string[])[] = []
+  on('command.register', () => ({ value: { command: 'saison' } }))
+  on('config.list', () => ({ value: [] }))
+  on('session.machine', () => ({ value: { sysname: 'Darwin', release: '27.2.0', machine: 'arm64', tools: [] } as never }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242', CLAUDE_PLUGIN_ROOT: '/mod' } }))
+  on('fs.write', (_, e) => (ecrits.push({ path: e.path, text: e.text }), { value: undefined }))
+  on('process.run', (_, e) => (lances.push(e.argv), { value: { stdout: '', stderr: '', code: 0 } as never }))
+  on('session.state', (_, e) => ({ status: e.status }) as never)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/projets/chalet', surface: 'terminal', isInteractive: true })
+
+  expect(lances).toEqual([['/bin/sh', '/mod/barre/lance.sh']])
+  await $.session.state({ status: 'busy' } as never)
+  expect(ecrits.map(w => w.path)).toEqual(['/Users/moi/.claude/barre-claude/4242.json', '/Users/moi/.claude/barre-claude/4242.json'])
+  expect(JSON.parse(ecrits[1]?.text ?? '')).toEqual({ etat: 'busy', dossier: '/projets/chalet' })
+})

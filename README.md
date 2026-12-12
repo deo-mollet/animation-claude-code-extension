@@ -45,6 +45,7 @@ Answer `y` to add the marketplace, then pick the `user` scope (every project).
 | **Claude's activity** | Thinking: the chimney smokes and the windows flicker; when Claude stops, the last puffs drift away. Tool running: a lumberjack chops wood. Failed command: a gust of wind. Answer done: a shooting star. |
 | **Holidays** | Lights on the big fir in December, pumpkins in late October, fireworks on New Year's Eve, and both seasons' particles on the day the season changes. |
 | **Weather** (opt-in) | Rain, snow, storms with lightning, clouds and wind, from [Open-Meteo](https://open-meteo.com). Free, no API key. |
+| **Menu bar (macOS)** | A mini Claude per terminal sits in the menu bar, numbered in the order the terminals were opened (1 = the oldest). He walks while Claude works, waves when Claude needs you, and rests when it's done. Built on first launch with `swiftc` (Xcode Command Line Tools); without them, nothing happens. |
 | **Every day is different** | The forest and the stars are seeded by the date. |
 
 In full-screen mode the landscape has its own 15-row band just below the prompt, so text never runs over it. Behind the conversation there are only a few still stars. On the normal screen, a smaller scene sits at the top, above the logo.
@@ -74,6 +75,7 @@ Change them in `/config`, or with `/plugin configure animation-claude-code-exten
 | `fond` | `auto`, `sombre`, `clair` | `auto` (follows Claude Code's theme) |
 | `meteo` | on / off | off |
 | `ville` | a city name, e.g. `Montréal` | empty |
+| `barre` | on / off (menu bar icon, macOS) | on |
 
 To get real weather, turn `meteo` on and set `ville`.
 
